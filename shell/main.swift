@@ -897,9 +897,10 @@ enum SmokeTest {
 		  await sleep(300);
 		}
 		const icons = [...document.querySelectorAll('button')].filter((b) => b.innerText.trim() === '');
-		// Sidebar icons: help, file, share (no settings button in VLD FLOW).
-		if (!icons[1]) return { ...info, error: 'no file button' };
-		icons[1].click();
+		// The sidebar's only icon button is file.
+		const top = [...document.querySelectorAll('.sidebar .header button')];
+		if (top.length !== 1 || top[0] !== icons[0]) return { ...info, error: 'sidebar top should be only the file button, has ' + top.length };
+		top[0].click();
 		await sleep(800);
 		const xlsx = byText('download as XLSX');
 		if (!xlsx) return { ...info, error: 'no XLSX button' };

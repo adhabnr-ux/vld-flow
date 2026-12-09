@@ -331,4 +331,53 @@ export function applyLD(src, root) {
 `,
 		''
 	);
+
+	// 11. The sidebar's top row is only the file button: no help, no share.
+	replaceOnce(
+		page,
+		`						{
+							icon: 'link',
+							onclick: () => openPopup(Help, 'Help'),
+							tooltip: $isChangelogVersionCurrent ? 'help' : 'new updates',
+							tutorialHighlight: 1,
+							notification: !$isChangelogVersionCurrent
+						},
+`,
+		''
+	);
+	replaceOnce(
+		page,
+		`,
+						{
+							icon: 'people',
+							onclick: () => openPopup(Share, 'Share'),
+							tooltip: 'share',
+							tutorialHighlight: 4
+						}
+`,
+		'\n'
+	);
+	replaceOnce(
+		tutorial,
+		`				<span>
+					click to go <span class="primary">home</span>,
+				</span>
+`,
+		''
+	);
+	replaceOnce(
+		tutorial,
+		`						to <span class="secondary">download/upload</span>,`,
+		`						click to <span class="secondary">download/upload</span>`
+	);
+	replaceOnce(
+		tutorial,
+		`				{#if $tutorialStep > 3}
+					<span in:tutorialSpan>
+						and to <span class="secondary">share</span>
+					</span>
+				{/if}
+`,
+		''
+	);
 }
