@@ -302,6 +302,7 @@ final class FlowerWindow: NSObject, NSWindowDelegate, WKNavigationDelegate, WKUI
 	let window: NSWindow
 	let webView: WKWebView
 	private var closeConfirmed = false
+	private var titleObservation: NSKeyValueObservation?
 	private var loaded = false
 	var onLoad: (() -> Void)?
 
@@ -361,6 +362,11 @@ final class FlowerWindow: NSObject, NSWindowDelegate, WKNavigationDelegate, WKUI
 		}
 		webView.navigationDelegate = self
 		webView.uiDelegate = self
+		// The page sets its title to the round ("Aff vs Jane Doe, Round 3").
+		titleObservation = webView.observe(\.title) { [weak self] wv, _ in
+			let t = wv.title ?? ""
+			self?.window.title = t.isEmpty || t == appName ? appName : "\(appName): \(t)"
+		}
 		webView.load(URLRequest(url: url))
 
 		if smokeTest {
@@ -651,6 +657,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
 
 	// Varsity LD, mid-round.
 	@objc func newRound(_ sender: Any?) { (FlowerWindow.front ?? FlowerWindow.open()).run("window.__vldNewRound && window.__vldNewRound()") }
+	@objc func checklist(_ sender: Any?) { FlowerWindow.front?.run("window.__vldChecklist && window.__vldChecklist()") }
+	@objc func myPrep(_ sender: Any?) { FlowerWindow.front?.run("window.__vldMyPrep && window.__vldMyPrep()") }
+	@objc func cxForAC(_ sender: Any?) { FlowerWindow.front?.run("window.__vldInsertCX && window.__vldInsertCX('AC')") }
+	@objc func cxForNC(_ sender: Any?) { FlowerWindow.front?.run("window.__vldInsertCX && window.__vldInsertCX('NC')") }
 	@objc func unanswered(_ sender: Any?) { FlowerWindow.front?.run("window.__vldUnanswered && window.__vldUnanswered()") }
 	@objc func toggleNotes(_ sender: Any?) { FlowerWindow.front?.run("window.__vldToggleNotes && window.__vldToggleNotes()") }
 	@objc func speechTimer(_ sender: Any?) { timer("speech") }
@@ -666,6 +676,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
 		if item.action == #selector(toggleWarning(_:)) { item.state = TimerAlert.warnOn ? .on : .off }
 		let needsWindow: [Selector] = [
 			#selector(jumpToFlow(_:)), #selector(unanswered(_:)), #selector(toggleNotes(_:)), #selector(speechTimer(_:)),
+			#selector(checklist(_:)), #selector(myPrep(_:)), #selector(cxForAC(_:)), #selector(cxForNC(_:)),
 			#selector(nextSpeech(_:)), #selector(affPrep(_:)), #selector(negPrep(_:)),
 		]
 		if let action = item.action, needsWindow.contains(action) { return FlowerWindow.front != nil }
@@ -701,8 +712,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
 			item("Quit \(appName)", #selector(NSApplication.terminate(_:)), "q", target: NSApp),
 		])
 
-		var file = [item("New Round", #selector(newRound(_:)), "n", [.command, .shift]), .separator()]
-		file += [item("New Window", #selector(newWindow(_:)), "n")]
+		var file = [item("New Window", #selector(newWindow(_:)), "n")]
 		file += [item("Open Flow…", #selector(openFlow(_:)), "o")]
 		file += [item("Open Share Link from Clipboard", #selector(openShareLink(_:)))]
 		file += [item("Show Flow Archive", #selector(showArchive(_:)))]
@@ -719,15 +729,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
 			item("Select All", #selector(NSText.selectAll(_:)), "a"),
 		])
 
-		_ = add("Go", [
-			item("Jump to Flow…", #selector(jumpToFlow(_:)), "k"),
+		_ = add("Round", [
+			item("New Round…", #selector(newRound(_:)), "n", [.command, .shift]),
+			.separator(),
+			item("Speech Checklist…", #selector(checklist(_:)), "l"),
 			item("Unanswered Arguments…", #selector(unanswered(_:)), "u"),
+			item("Jump to Flow…", #selector(jumpToFlow(_:)), "k"),
+			.separator(),
+			item("Add CX Questions for the AC", #selector(cxForAC(_:))),
+			item("Add CX Questions for the NC", #selector(cxForNC(_:))),
+			item("Show or Hide Notes", #selector(toggleNotes(_:)), "j"),
 		])
 
 		_ = add("Timer", [
 			item("Start or Pause Speech Timer", #selector(speechTimer(_:)), "t"),
 			item("Next Speech", #selector(nextSpeech(_:)), "]"),
 			.separator(),
+			item("Start or Pause My Prep", #selector(myPrep(_:)), "p"),
 			item("Start or Pause Aff Prep", #selector(affPrep(_:)), "1"),
 			item("Start or Pause Neg Prep", #selector(negPrep(_:)), "2"),
 			.separator(),
@@ -743,7 +761,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
 			item("Zoom Out", #selector(zoomOut(_:)), "-"),
 			.separator(),
 		]
-		view += [item("Show or Hide Notes Panel", #selector(toggleNotes(_:)), "j"), .separator()]
 		view += [item("Enter Full Screen", #selector(NSWindow.toggleFullScreen(_:)), "f", [.command, .control])]
 		_ = add("View", view)
 
@@ -816,40 +833,46 @@ enum SmokeTest {
 	/// FLOWER_SMOKE_SNAPSHOT=<dir>: after the checks, save PNGs of a sample
 	/// round (main view with timers, and the unanswered panel) in both themes.
 	static func snapshots(_ w: FlowerWindow, _ dir: String) {
+		// A sample LD round: the NC skipped C1 (aff extends it), the 1AR
+		// answered T but not the DA, and the 1AR's util answer needs a 2NR answer.
 		js(w, helpers + """
-		const type = (el, text) => {
-		  el.focus();
-		  el.dispatchEvent(new InputEvent('beforeinput', { bubbles: true, inputType: 'insertText', data: text }));
-		  el.value = text;
-		  el.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText', data: text }));
-		};
-		const title = [...document.querySelectorAll('textarea[placeholder="type name here"]')].find((t) => t.offsetParent !== null);
-		type(title, 'Kant AC');
-		await sleep(200);
-		const box = [...document.querySelectorAll('textarea[placeholder="type here"]')].find((t) => t.offsetParent !== null);
-		type(box, 'Framework: categorical imperative; only universalizable maxims bind');
-		await sleep(300);
-		window.__flowerBeforeClose();
-		await window.__vldTimer('speech');
-		await sleep(400);
-		await window.__vldTimer('speech');
+		const nodes = { root: { value: { tag: 'root' }, level: -1, parent: null, children: [] } };
+		let n = 0;
+		const id = () => crypto.randomUUID();
+		const flow = (name, cols, invert) => { const f = id(); nodes[f] = { value: { tag: 'flow', content: name, invert, columns: cols }, level: 0, parent: 'root', children: [] }; nodes.root.children.push(f); return f; };
+		const box = (parent, flowId, text) => { const b = id(); nodes[b] = { value: { tag: 'box', content: text, flowId }, level: nodes[parent].level + 1, parent, children: [] }; nodes[parent].children.push(b); return b; };
+		const ac = flow('Kant AC', ['AC', 'NC', '1AR', '2NR', '2AR'], false);
+		const fw = box(ac, ac, 'Framework: Kantian ethics, only universalizable maxims bind');
+		const util = box(fw, ac, 'Util: consequences are all that matter');
+		box(util, ac, 'Util collapses to aggregation, which is incoherent');
+		box(ac, ac, 'C1: lying to secure a benefit fails universalizability');
+		const nc = flow('Util NC', ['NC', '1AR', '2NR', '2AR'], true);
+		const t = box(nc, nc, 'T: must defend the whole resolution');
+		box(t, nc, 'We meet: the aff defends the whole res');
+		box(nc, nc, 'DA: banning lies kills diplomacy, extinction');
+		window.__flowerOpenJson(JSON.stringify({ version: 1, nodes, sideDocText: 'Round: Round 4\\nSide: Aff\\nOpponent: Jane Doe\\nJudge: Lee\\n\\nCX on the NC\\n- What is your standard, and how does it compare to mine?\\n- Which offense links to which framework?\\n' }));
+		await sleep(900);
 		return {};
 		""") { _ in
-			let themes = ["light", "dark"]
+			let shots: [(String, String)] = [("light", "main"), ("light", "checklist"), ("dark", "checklist"), ("light", "setup"), ("dark", "main")]
 			func shoot(_ i: Int) {
-				guard i < themes.count * 2 else { return finish(true) }
-				let theme = themes[i / 2]
-				let popup = i % 2 == 1
-				let setup = "document.body.classList.toggle('dark', \(theme == "dark")); " +
-					(popup ? "window.__vldUnanswered();" : "window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));")
+				guard i < shots.count else { return finish(true) }
+				let (theme, view) = shots[i]
+				let open: String
+				switch view {
+				case "checklist":
+					open = "window.__vldChecklist(); setTimeout(() => [...document.querySelectorAll('[role=tab]')].find((b) => b.innerText.trim() === '1AR')?.click(), 300);"
+				case "setup": open = "window.__vldNewRound();"
+				default: open = ""
+				}
+				let setup = "document.body.classList.toggle('dark', \(theme == "dark")); window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); setTimeout(() => { \(open) }, 450);"
 				w.webView.evaluateJavaScript(setup) { _, _ in
-					DispatchQueue.main.asyncAfter(deadline: .now() + 0.9) {
+					DispatchQueue.main.asyncAfter(deadline: .now() + 1.4) {
 						w.webView.takeSnapshot(with: nil) { image, _ in
 							if let image, let tiff = image.tiffRepresentation, let rep = NSBitmapImageRep(data: tiff),
 								let png = rep.representation(using: .png, properties: [:])
 							{
-								let name = "\(theme)-\(popup ? "unanswered" : "main").png"
-								try? png.write(to: URL(fileURLWithPath: dir).appendingPathComponent(name))
+								try? png.write(to: URL(fileURLWithPath: dir).appendingPathComponent("\(theme)-\(view).png"))
 							}
 							shoot(i + 1)
 						}
@@ -879,7 +902,7 @@ enum SmokeTest {
 		  pc.close();
 		} catch (e) { info.webrtc = String(e); }
 		try { await fetch('https://example.com/'); info.remoteBlocked = false; } catch { info.remoteBlocked = true; }
-		info.ldSheets = ['AC', 'NC', '1AR', '2NR'].every((t) => byText(t));
+		info.ldSheets = ['AC', 'NC', 'T / theory', 'K', '1AR', '1AR theory', '2NR'].every((t) => byText(t));
 		info.otherStyles = !!(byText('aff') || byText('neg') || byText('pro') || byText('con'));
 		info.newRoundButton = !!byText('new round');
 		for (let i = 0; i < 2; i++) {
@@ -985,10 +1008,45 @@ enum SmokeTest {
 		await window.__vldTimer('speech');
 		await sleep(300);
 		const speechPaused = !timerInputs[2].disabled;
+		// Speech checklist for the NC: the AC argument must show up under "Answer".
+		await window.__vldTimer('next');
+		await window.__vldTimer('next');
+		await sleep(200);
+		window.__vldChecklist();
+		await sleep(600);
+		const checklist = [...document.querySelectorAll('section.answer .text')].map((t) => t.innerText);
+		const checklistTitle = document.querySelector('section.answer h2')?.innerText ?? '';
+		window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+		await sleep(500);
+		// Only LD files open.
+		const policy = { version: 1, nodes: { root: { value: { tag: 'root' }, level: -1, parent: null, children: ['f1'] },
+		  f1: { value: { tag: 'flow', content: 'policy', invert: false, columns: ['1AC', '1NC', '2AC'] }, level: 0, parent: 'root', children: [] } } };
+		window.__flowerOpenJson(JSON.stringify(policy));
+		await sleep(600);
+		const refusedPolicy = document.body.innerText.includes("isn't Lincoln-Douglas");
+		window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+		await sleep(500);
+		// New round: the setup asks for a side first.
 		window.__vldNewRound();
+		await sleep(600);
+		const setupAsksSide = byText('Pick your side to start') !== undefined;
+		window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+		await sleep(500);
+		window.__vldStartRound({ side: 'aff', opponent: 'Test Opp', judge: 'Judge J', round: 'Round 1' });
 		await sleep(1200);
 		const sheets = window.__vldSheets();
-		return { unanswered, speechRunning, speechPaused, speeches, sheets, saved, listed, filtered, boxHits, closed, openHook: typeof window.__flowerOpenJson === 'function' };
+		const title = document.title;
+		window.__vldMyPrep();
+		await sleep(1200);
+		const prepInputs = [...document.querySelectorAll('input.minutes')];
+		const myPrepRunning = prepInputs.length === 3 && prepInputs[0].disabled && !prepInputs[1].disabled;
+		window.__vldMyPrep();
+		await sleep(300);
+		window.__vldInsertCX('NC');
+		await sleep(600);
+		const notes = [...document.querySelectorAll('textarea')].map((t) => t.value).find((v) => v.includes('Opponent: Test Opp')) ?? '';
+		const cxInserted = notes.includes('CX on the NC') && notes.includes('RVIs');
+		return { checklist, checklistTitle, refusedPolicy, setupAsksSide, title, myPrepRunning, cxInserted, unanswered, speechRunning, speechPaused, speeches, sheets, saved, listed, filtered, boxHits, closed, openHook: typeof window.__flowerOpenJson === 'function' };
 		""") { info in
 			result["pro"] = info
 			if let e = info["error"] as? String { return fail(e) }
@@ -1005,6 +1063,11 @@ enum SmokeTest {
 					&& info["speechRunning"] as? Bool == true && info["speechPaused"] as? Bool == true
 					&& info["speeches"] as? String == "AC CX NC CX 1AR 2NR 2AR"
 					&& info["sheets"] as? [String] == ["AC NC 1AR 2NR 2AR", "NC 1AR 2NR 2AR"]
+					&& (info["checklist"] as? [String])?.contains { $0.hasPrefix("extinction") } == true
+					&& info["checklistTitle"] as? String == "Answer in your NC 1"
+					&& info["refusedPolicy"] as? Bool == true && info["setupAsksSide"] as? Bool == true
+					&& info["title"] as? String == "Aff vs Test Opp, Round 1"
+					&& info["myPrepRunning"] as? Bool == true && info["cxInserted"] as? Bool == true
 				guard ok else { return fail("VLD FLOW feature check failed") }
 				if let dir = env["FLOWER_SMOKE_SNAPSHOT"] { snapshots(w, dir) } else { finish(true) }
 			}

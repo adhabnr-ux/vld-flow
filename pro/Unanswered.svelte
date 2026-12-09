@@ -5,78 +5,27 @@
 	import { onMount, tick } from 'svelte';
 	import { nodes } from '$lib/models/store';
 	import { focusId, selectedFlowId } from '$lib/models/focus';
-	import type { BoxId, FlowId, Nodes } from '$lib/models/node';
+	import type { Nodes } from '$lib/models/node';
+	import { collectUnanswered, type ArgItem } from '$lib/models/ld';
 
 	export let closePopup: () => void;
 
-	type Item = {
-		flowId: FlowId;
-		boxId: BoxId;
-		sheet: string;
-		madeIn: string;
-		answerIn: string;
-		neg: boolean;
-		dropped: boolean;
-		text: string;
-	};
+	type Item = ArgItem & { neg: boolean };
 	type Group = { title: string; dropped: boolean; items: Item[] };
-	type Side = 'both' | 'aff' | 'neg';
+	type Filter = 'both' | 'aff' | 'neg';
 
-	let side: Side = 'both';
+	let side: Filter = 'both';
 	let active = 0;
 	let list: HTMLDivElement;
 	let top: HTMLDivElement;
 
 	onMount(() => top?.focus());
 
-	function hasContent(n: Nodes, id: BoxId): boolean {
-		const v = n[id]?.value;
-		return !!v && v.tag === 'box' && (v.isExtension === true || v.content.trim() !== '');
-	}
-
 	function collect(n: Nodes): Item[] {
-		const items: Item[] = [];
-		n.root.children.forEach((flowId, i) => {
-			const flow = n[flowId];
-			if (!flow) return;
-			const cols = flow.value.columns;
-			const sheet = flow.value.content.trim() || `${cols[0]} sheet ${i + 1}`;
-			// Which columns (speeches) already have something written on this sheet.
-			const spoken = new Set<number>();
-			const all: BoxId[] = [];
-			const stack = [...(flow.children as BoxId[])];
-			while (stack.length) {
-				const id = stack.pop() as BoxId;
-				const box = n[id];
-				if (!box || box.value.tag !== 'box') continue;
-				all.push(id);
-				if (hasContent(n, id)) spoken.add(box.level - 1);
-				stack.push(...(box.children as BoxId[]));
-			}
-			for (const id of all) {
-				const box = n[id];
-				if (!box || box.value.tag !== 'box') continue;
-				const v = box.value;
-				const c = box.level - 1;
-				if (v.isExtension || v.crossed || v.empty || v.content.trim() === '') continue;
-				if (c >= cols.length - 1) continue; // final speech: nothing answers it
-				if ((box.children as BoxId[]).some((ch) => hasContent(n, ch))) continue;
-				items.push({
-					flowId,
-					boxId: id,
-					sheet,
-					madeIn: cols[c],
-					answerIn: cols[c + 1],
-					neg: c % 2 === 1 ? !flow.value.invert : flow.value.invert,
-					dropped: spoken.has(c + 1),
-					text: v.content.trim()
-				});
-			}
-		});
-		return items;
+		return collectUnanswered(n).map((it) => ({ ...it, neg: it.side === 'neg' }));
 	}
 
-	function group(items: Item[], side: Side): Group[] {
+	function group(items: Item[], side: Filter): Group[] {
 		const shown = items.filter((it) => side === 'both' || (side === 'neg') === it.neg);
 		const groups: Group[] = [];
 		const dropped = shown.filter((it) => it.dropped);
@@ -115,7 +64,7 @@
 		}
 	}
 
-	const sides: { key: Side; label: string }[] = [
+	const sides: { key: Filter; label: string }[] = [
 		{ key: 'both', label: 'both sides' },
 		{ key: 'aff', label: 'aff args' },
 		{ key: 'neg', label: 'neg args' }

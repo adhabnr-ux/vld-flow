@@ -79,7 +79,9 @@ export function applyPro(src, root) {
 		};
 		(window as any).__flowerOpenJson = (text: string) => {
 			try {
-				handleUpload(text);
+				handleUpload(text).then(() => {
+					if ($nodes.root.children.length > 0) clickTab($nodes.root.children[0]);
+				});
 			} catch {
 				openPopup(Message, 'File Message', { message: 'Invalid file', error: true });
 			}

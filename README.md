@@ -1,6 +1,15 @@
 # VLD FLOW
 
-A flowing app built only for **varsity Lincoln-Douglas** on the national circuit. It's [Flower](https://github.com/Ashwagandhae/debate-flow) locked to LD, with tools for the middle of a round: start a new round in one keystroke, see every unanswered or dropped argument, and run the timers from the keyboard. A 2.8 MB native Mac app.
+A flowing app built only for **varsity Lincoln-Douglas** on the national circuit. It's [Flower](https://github.com/Ashwagandhae/debate-flow) locked to LD, with tools for the middle of a round:
+- a speech checklist of what to answer, extend and watch
+- a list of every unanswered or dropped argument
+- position sheets for T, theory and Ks
+- CX question sets
+- the timers on the keyboard
+
+A 2.8 MB native Mac app.
+
+![Speech checklist planning a 1AR: the DA still needs an answer, and the NC dropped C1, so extend it](docs/speech-checklist.png)
 
 ## Install
 
@@ -18,11 +27,12 @@ That installs VLD FLOW to your own `~/Applications` and opens it. No admin passw
 
 ## Built for LD
 
-Nothing to set up and nothing to switch: there is no debate-style or substyle setting.
+Nothing to set up and nothing to switch: there is no debate-style or substyle setting, and VLD FLOW refuses to open a flow file or saved flow from any other format.
 
 | | |
 |---|---|
 | Sheets | **AC** (AC · NC · 1AR · 2NR · 2AR), **NC** (NC · 1AR · 2NR · 2AR), **1AR** and **2NR** for new arguments in the rebuttals |
+| Position sheets | **T / theory** and **K** off the NC, **1AR theory** off the 1AR. They start with the boxes you flow: interp, violation, standards, voters (DTD or DTA, CI or reasonability, RVIs); or framework / ROB, link, impact, alt. |
 | Speech timer | AC 6:00, CX 3:00, NC 7:00, CX 3:00, 1AR 4:00, 2NR 6:00, 2AR 3:00 |
 | Prep | 4:00 aff, 4:00 neg |
 
@@ -30,18 +40,24 @@ Nothing to set up and nothing to switch: there is no debate-style or substyle se
 
 | Shortcut | What it does |
 |---|---|
-| ⌘⇧N | **New round**: fresh AC and NC sheets. The last round stays in Saved flows and the Flow Archive. |
-| ⌘U | **Unanswered arguments**. Lists every argument with no response. **Dropped** = the next speech on that sheet happened and skipped it. The rest are grouped by the speech that still has to answer them ("needs an answer in the 1AR"). Filter by aff or neg arguments; Enter jumps to the box. Crossed-out arguments are left out. |
-| ⌘K | **Jump to flow**: type part of a sheet name or anything you flowed, then Enter to go there. |
-| ⌘T | Start or pause the speech timer |
-| ⌘] | Next speech |
+| ⌘⇧N | **New round**. Pick your side (required), then optionally the opponent, judge and round. You get fresh AC and NC sheets, and the round details go at the top of your notes. The window title becomes "Aff vs Jane Doe, Round 4". The last round stays in Saved flows and the Flow Archive. |
+| ⌘L | **Speech checklist** for the speech you're about to give (or pick one), with a big clock. It has three lists to tick off as you go: **Answer** (their arguments still waiting on this speech), **Extend** (your arguments they dropped) and **Watch** (their arguments you dropped, which they'll extend). Click any item to jump to it. |
+| ⌘U | **Unanswered arguments**: every argument with no response yet, with dropped ones on top, the rest grouped by the speech that has to answer them. Filter by aff or neg. |
+| ⌘K | **Jump to flow**: type part of a sheet name or anything you flowed. |
+| ⌘P | Start or pause **your** prep (from the side you picked) |
 | ⌘1 / ⌘2 | Start or pause aff prep / neg prep |
-| ⌘J | Show or hide the notes panel (for CX questions and judge notes) |
+| ⌘T / ⌘] | Start or pause the speech timer / next speech |
+| ⌘J | Show or hide notes |
+| Round menu | **Add CX questions for the AC** (standard, links, spikes, advocacy, ROB) or **for the NC** (standard comparison, condo status, T and theory paradigm issues, alt, perms) into your notes |
+
+![Round setup: your side is required, everything else is optional](docs/new-round.png)
 
 - **Timer alerts:** a soft tick at 30 seconds left and a chime at 0:00, plus a Dock bounce if VLD FLOW is in the background. Turn either sound off in the **Timer** menu.
 - **Nothing is lost:** every flow is saved the moment you close the window. Each round is also kept as a file in the Flow Archive (File › Show Flow Archive), so the 20-flow limit never deletes anything.
-- **Opening flows:** File › Open Flow… (⌘O) opens any Flower JSON, including flows downloaded from the Flower website.
+- **Opening flows:** File › Open Flow… (⌘O) opens any LD flow JSON, including LD flows from the Flower website.
 - **Everything else from Flower is still there:** cross-outs, bold, extensions, the Excel export (fixed for two same-named flows), partner sharing, and the full shortcut list under the help button.
+
+![A sample round in dark mode, with notes open](docs/flow-dark.png)
 
 Offline by design: no tracking, and the page can't reach the internet except for Flower's own partner sharing.
 
@@ -53,7 +69,9 @@ Offline by design: no tracking, and the page can't reach the internet except for
 | App size | 254 MB | 2.8 MB |
 | Peak memory during self-test | ~435 MB | ~220 MB |
 | Runs on | Mac, Windows, Linux | Mac only |
-| New round, unanswered/dropped list, jump, timer keys, 30 s warning | no | yes |
+| Round setup, speech checklist, unanswered/dropped list, jump, my-prep and timer keys, 30 s warning | no | yes |
+| T / theory, K and 1AR theory sheets, CX question sets | no | yes |
+| Opens flows from other formats | yes | no, LD only |
 | Flow archive beyond the 20 most recent | no | yes |
 
 Memory is the summed resident size of each app's processes during its self-test (`scripts/measure.sh`), a rough comparison.
@@ -81,10 +99,12 @@ The self-test launches the app with throwaway storage and checks:
 - **The basics:** secure context, storage and WebRTC work, and remote requests are blocked.
 - **Excel export:** two same-named flows export correctly.
 - **Archive and jump:** the archive file is written, and jump-to-flow finds both names and box text.
-- **LD lock:** only LD sheets and speeches are offered.
+- **LD lock:** only LD sheets and speeches are offered, and a policy flow file is refused.
 - **Unanswered list:** an untouched AC argument is listed as needing an answer in the NC.
 - **Timers:** the speech timer starts and pauses from the keyboard.
-- **New round:** creates exactly an AC and an NC sheet.
+- **New round:** the setup asks for a side first, and the round creates exactly an AC and an NC sheet and sets the title.
+- **Speech checklist:** planning the NC, the untouched AC argument is listed under "Answer".
+- **Your prep and CX questions:** ⌘P runs only your side's prep, and the CX questions land in your notes.
 
 To publish a new version, upload the zip to a release, then update `TAG` and `SHA` in `install.sh`.
 
@@ -93,8 +113,9 @@ To publish a new version, upload the zip to a release, then update `TAG` and `SH
 | `shell/main.swift` | the native app: file server, windows, menus, downloads, save-on-close, archive, timer alerts, self-test |
 | `patches/common.mjs` | offline build, no analytics, share links, Excel fix, save-on-close |
 | `patches/pro.mjs` | archive, timer alert, jump-to-flow and open-file hooks |
-| `patches/ld.mjs` | the LD lock, LD sheets and times, 30 s warning, timer keys, new round, unanswered list |
-| `pro/` | the Jump to Flow and Unanswered Arguments panels |
+| `patches/ld.mjs` | the LD lock, LD sheets and times, position sheets, 30 s warning, timer keys, round setup, LD-only file guard |
+| `pro/ld.ts` | LD rules shared by the panels: what counts as LD, unanswered and dropped, speakers, CX questions |
+| `pro/*.svelte` | Jump to Flow, Unanswered Arguments, Round Setup and Speech Checklist panels |
 
 ## Uninstall
 

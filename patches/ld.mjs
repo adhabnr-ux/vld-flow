@@ -19,7 +19,10 @@ const LD_STYLE = `	lincolnDouglas: {
 		flows: [
 			{ name: 'AC', columns: ['AC', 'NC', '1AR', '2NR', '2AR'], starterBoxes: ['type here'], invert: false },
 			{ name: 'NC', columns: ['NC', '1AR', '2NR', '2AR'], starterBoxes: ['type here'], invert: true },
+			{ name: 'T / theory', columns: ['NC', '1AR', '2NR', '2AR'], starterBoxes: ['Interp', 'Violation', 'Standards', 'Voters: DTD or DTA, CI or reasonability, RVIs'], invert: true },
+			{ name: 'K', columns: ['NC', '1AR', '2NR', '2AR'], starterBoxes: ['Framework / ROB', 'Link', 'Impact', 'Alt'], invert: true },
 			{ name: '1AR', columns: ['1AR', '2NR', '2AR'], starterBoxes: ['type here'], invert: false },
+			{ name: '1AR theory', columns: ['1AR', '2NR', '2AR'], starterBoxes: ['Interp', 'Violation', 'Standards', 'Voters: DTD or DTA, CI or reasonability, RVIs'], invert: false },
 			{ name: '2NR', columns: ['2NR', '2AR'], starterBoxes: ['type here'], invert: true }
 		],
 		timerSpeeches: [
@@ -121,19 +124,42 @@ export function applyLD(src, root) {
 	onMount(() => {
 		(window as any).__vldTimer = control;
 	});
+	// Read by the speech checklist.
+	$: (window as any).__vldSpeech = {
+		name: debateStyle?.timerSpeeches[states.speech.resetTimeIndex]?.name,
+		index: states.speech.resetTimeIndex,
+		time: states.speech.time,
+		running: states.speech.state.name === 'running'
+	};
 </script>`
 	);
 	replaceOnce(timers, '<div class="top">', '<div class="top" bind:this={panel}>');
 
-	// 6. Unanswered arguments panel.
-	fs.copyFileSync(path.join(root, 'pro', 'Unanswered.svelte'), path.join(comps, 'Unanswered.svelte'));
+	// 6. LD model shared by the panels, and the panels themselves.
+	fs.copyFileSync(path.join(root, 'pro', 'ld.ts'), path.join(models, 'ld.ts'));
+	for (const c of ['Unanswered.svelte', 'RoundSetup.svelte', 'SpeechChecklist.svelte']) {
+		fs.copyFileSync(path.join(root, 'pro', c), path.join(comps, c));
+	}
+
+	// 6b. VLD FLOW opens nothing but LD: refuse other formats' saved flows.
+	const autoSave = path.join(models, 'autoSave.ts');
+	replaceOnce(
+		autoSave,
+		'import { resolvePendingAction } from "./nodePendingAction";',
+		'import { resolvePendingAction } from "./nodePendingAction";\nimport { isLDNodes, NOT_LD_MESSAGE } from "./ld";'
+	);
+	replaceOnce(
+		autoSave,
+		'	const loaded = loadNodes(nodesObj);\n',
+		'	const loaded = loadNodes(nodesObj);\n	if (!isLDNodes(loaded.nodes)) {\n		alert(NOT_LD_MESSAGE + " Its file is in File › Show Flow Archive if you need it.");\n		return;\n	}\n'
+	);
 
 	// 7. New Round, Unanswered and Notes hooks for the shell's menus.
 	const page = path.join(src, 'src', 'routes', 'app', '+page.svelte');
 	replaceOnce(
 		page,
 		"\timport QuickSwitch from '$lib/components/QuickSwitch.svelte';",
-		"\timport QuickSwitch from '$lib/components/QuickSwitch.svelte';\n\timport Unanswered from '$lib/components/Unanswered.svelte';\n\timport { forceSaveNodes, unsetFlowKey } from '$lib/models/autoSave';"
+		"\timport QuickSwitch from '$lib/components/QuickSwitch.svelte';\n\timport Unanswered from '$lib/components/Unanswered.svelte';\n\timport RoundSetup from '$lib/components/RoundSetup.svelte';\n\timport SpeechChecklist from '$lib/components/SpeechChecklist.svelte';\n\timport { CX_QUESTIONS, isLDNodes, loadRound, NOT_LD_MESSAGE, roundTitle, saveRound, type RoundInfo } from '$lib/models/ld';\n\timport { forceSaveNodes, unsetFlowKey } from '$lib/models/autoSave';"
 	);
 	replaceOnce(
 		page,
@@ -143,23 +169,55 @@ export function applyLD(src, root) {
 	replaceOnce(
 		page,
 		'\t\t(window as any).__flowerOpenJson = (text: string) => {',
-		`\t\t(window as any).__vldNewRound = () => {
-			if (
-				$nodes.root.children.length > 0 &&
-				!confirm('Start a new round? This round stays in Saved flows and the Flow Archive.')
-			)
-				return;
+		`\t\tconst openOnce = (component: any, title: string) => {
+			if (get(popups).some((p) => p.component === component)) return;
+			openPopup(component, title);
+		};
+		const showNotes = () => {
+			if (!settings.data.showSideDoc.value) {
+				settings.setValue('showSideDoc', true);
+				settings.saveToLocalStorage();
+			}
+		};
+		document.title = roundTitle(loadRound());
+		(window as any).__vldNewRound = () => openOnce(RoundSetup, 'New round');
+		(window as any).__vldStartRound = (info: RoundInfo) => {
 			forceSaveNodes();
 			unsetFlowKey();
 			blurFlow();
 			replaceNodes(newNodes());
-			$sideDocText = '';
+			const lines = [
+				info.round.trim() && \`Round: \${info.round.trim()}\`,
+				\`Side: \${info.side === 'aff' ? 'Aff' : 'Neg'}\`,
+				info.opponent.trim() && \`Opponent: \${info.opponent.trim()}\`,
+				info.judge.trim() && \`Judge: \${info.judge.trim()}\`
+			].filter(Boolean);
+			$sideDocText = lines.join('\\n') + '\\n\\n';
 			$selectedFlowId = null;
 			const ac = getDebateStyleFlow('primary');
 			const nc = getDebateStyleFlow('secondary');
 			if (ac) addFlow(ac);
 			if (nc) addFlow(nc);
 			if ($nodes.root.children.length > 0) clickTab($nodes.root.children[0]);
+			saveRound(info);
+			document.title = roundTitle(info);
+		};
+		(window as any).__vldMyPrep = () => {
+			const r = loadRound();
+			if (!r) {
+				openPopup(Message, 'Your prep', {
+					message: 'Pick your side when you start the round (Round › New Round), then ⌘P runs your prep.'
+				});
+				return;
+			}
+			(window as any).__vldTimer?.(r.side);
+		};
+		(window as any).__vldChecklist = () => openOnce(SpeechChecklist, 'Speech checklist');
+		(window as any).__vldInsertCX = (speech: 'AC' | 'NC') => {
+			const block = [\`CX on the \${speech}\`, ...CX_QUESTIONS[speech].map((q) => \`- \${q}\`)].join('\\n');
+			const text = $sideDocText.trimEnd();
+			$sideDocText = (text ? text + '\\n\\n' : '') + block + '\\n';
+			showNotes();
 		};
 		(window as any).__vldUnanswered = () => {
 			if (get(popups).some((p) => p.component === Unanswered)) return;
@@ -174,6 +232,12 @@ export function applyLD(src, root) {
 		(window as any).__flowerOpenJson = (text: string) => {`
 	);
 
+	replaceOnce(
+		page,
+		"\t\tif (loaded != null) {\n\t\t\tif (!unsavedChanges ||",
+		"\t\tif (loaded != null && !isLDNodes(loaded.nodes)) {\n\t\t\topenPopup(Message, 'File Message', { message: NOT_LD_MESSAGE, error: true });\n\t\t\treturn;\n\t\t}\n\t\tif (loaded != null) {\n\t\t\tif (!unsavedChanges ||"
+	);
+
 	// 8. A "new round" button above the sheet buttons.
 	const addTab = path.join(comps, 'AddTab.svelte');
 	replaceOnce(
@@ -183,7 +247,7 @@ export function applyLD(src, root) {
 		<Button
 			text="new round"
 			icon="add"
-			tooltip="start fresh AC and NC sheets (this round stays saved)"
+			tooltip="pick your side and start fresh AC and NC sheets"
 			shortcut={['command', 'shift', 'n']}
 			on:click={newRound}
 		/>
@@ -213,7 +277,9 @@ export function applyLD(src, root) {
 			name: 'Mid-round',
 			context: 'VLD FLOW menus, available anywhere',
 			shortcuts: [
-				{ keys: ['command', 'shift', 'n'], description: 'New round: fresh AC and NC sheets' },
+				{ keys: ['command', 'shift', 'n'], description: 'New round: pick your side, fresh AC and NC sheets' },
+				{ keys: ['command', 'l'], description: 'Speech checklist: answer, extend, watch' },
+				{ keys: ['command', 'p'], description: 'Start or pause your prep' },
 				{ keys: ['command', 'k'], description: 'Jump to any flow or argument' },
 				{ keys: ['command', 'u'], description: 'Unanswered and dropped arguments' },
 				{ keys: ['command', 't'], description: 'Start or pause the speech timer' },
