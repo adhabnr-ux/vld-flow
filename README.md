@@ -54,7 +54,7 @@ Nothing to set up and nothing to switch: there is no debate-style or substyle se
 - **Timer alerts:** a soft tick at 30 seconds left and a chime at 0:00, plus a Dock bounce if VLD FLOW is in the background.
 - **Nothing is lost:** every flow is saved the moment you close the window. Each round is also kept as a file in the Flow Archive (File › Show Flow Archive), so the 20-flow limit never deletes anything.
 - **Opening flows:** File › Open Flow… (⌘O) opens any LD flow JSON, including LD flows from the Flower website.
-- **Kept from Flower:** cross-outs, bold, extensions, and the Excel export (fixed for two same-named flows). The sidebar's top row is only the file button: no help, share or settings. Every mid-round shortcut is listed in the menu bar.
+- **Kept from Flower:** cross-outs, bold, extensions, and the Excel export (fixed for two same-named flows). The sidebar's top row is only the file button: no help, share or settings. There's no toolbar above the flow; undo, bold, cross-out, extend and the rest stay on the keyboard. Every mid-round shortcut is listed in the menu bar.
 
 ![A sample round in dark mode, with notes open](docs/flow-dark.png)
 

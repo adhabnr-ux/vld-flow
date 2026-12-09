@@ -896,6 +896,7 @@ enum SmokeTest {
 		  title.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText', data: 'Same Name' }));
 		  await sleep(300);
 		}
+		info.noToolbar = !document.querySelector('.box-control') && !!document.querySelector('.flow');
 		const icons = [...document.querySelectorAll('button')].filter((b) => b.innerText.trim() === '');
 		// The sidebar's only icon button is file.
 		const top = [...document.querySelectorAll('.sidebar .header button')];
@@ -921,6 +922,7 @@ enum SmokeTest {
 						&& (info["title"] as? String ?? "") == "VLD FLOW"
 						&& info["ldSheets"] as? Bool == true && info["otherStyles"] as? Bool == false
 						&& info["newRoundButton"] as? Bool == false
+						&& info["noToolbar"] as? Bool == true
 					guard base else { return fail("environment check failed") }
 					phase2(w)
 				} else if waited > 15 {

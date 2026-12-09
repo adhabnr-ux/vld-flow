@@ -353,4 +353,31 @@ export function applyLD(src, root) {
 `,
 		''
 	);
+
+	// 12. No toolbar above the flow (undo/redo, add box, delete, extend,
+	// strikethrough, bold, collapse). Keyboard shortcuts still work; the
+	// title takes the freed column.
+	replaceOnce(page, "\timport BoxControl from '$lib/components/BoxControl.svelte';\n", '');
+	replaceOnce(
+		page,
+		`					<div class="box-control">
+						<BoxControl flowId={$selectedFlowId} />
+					</div>
+`,
+		''
+	);
+	replaceOnce(page, `'sidebar title box-control'\n`, `'sidebar title title'\n`);
+	replaceOnce(page, `'sidebar title box-control side-doc'`, `'sidebar title title side-doc'`);
+	replaceOnce(
+		page,
+		`	.box-control {
+		background: var(--background);
+		border-radius: var(--border-radius);
+		width: 100%;
+		grid-area: box-control;
+		height: var(--title-height);
+	}
+`,
+		''
+	);
 }
