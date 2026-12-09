@@ -1,11 +1,10 @@
 #!/usr/bin/env node
-// Builds Flower Lite and/or Flower Plus: upstream Flower (verified, pinned),
+// Builds Flower Plus: upstream Flower (verified, pinned),
 // patched, built with Vite, wrapped in a native Swift + WebKit shell, signed
 // ad hoc, installed to ~/Applications next to (never over) Flower.app, then
 // self-tested.
 //
-//   node build.mjs            build + install both
-//   node build.mjs lite       one variant
+//   node build.mjs            build, self-test, zip and install
 //   node build.mjs --no-install
 //   FLOWER_SKIP_SMOKE=1       skip the self-test
 
@@ -15,7 +14,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { applyCommon } from './patches/common.mjs';
-import { applyLite, applyPlus } from './patches/variants.mjs';
+import { applyPlus } from './patches/variants.mjs';
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 const WORK = path.join(ROOT, '.work');
@@ -24,15 +23,12 @@ const APPS = path.join(os.homedir(), 'Applications');
 const PROTECTED = new Set(['Flower.app', 'Flower Debate.app']); // the Electron build's names
 
 const VARIANTS = {
-	lite: { name: 'Flower Lite', id: 'io.github.adhabnr-ux.flower-lite', plus: false, tint: null },
-	plus: { name: 'Flower Plus', id: 'io.github.adhabnr-ux.flower-plus', plus: true, tint: [0.11, 0.42, 0.5] }
+	plus: { name: 'Flower Plus', id: 'io.github.adhabnr-ux.flower-plus', tint: [0.11, 0.42, 0.5] }
 };
 
 const args = process.argv.slice(2);
 const install = !args.includes('--no-install');
-const picked = args.filter((a) => !a.startsWith('--'));
-const targets = picked.length ? picked : Object.keys(VARIANTS);
-for (const t of targets) if (!VARIANTS[t]) fail(`unknown variant "${t}" (use lite or plus)`);
+const targets = Object.keys(VARIANTS);
 
 function step(msg) {
 	console.log(`\n==> ${msg}`);
@@ -55,8 +51,7 @@ function buildWeb(key, v) {
 
 	step(`${v.name}: applying patches`);
 	applyCommon(src, ROOT);
-	if (v.plus) applyPlus(src, ROOT);
-	else applyLite(src);
+	applyPlus(src, ROOT);
 
 	step(`${v.name}: npm ci (lockfile, no install scripts)`);
 	run('npm', ['ci', '--ignore-scripts', '--no-audit', '--no-fund', '--loglevel=error'], { cwd: src });
@@ -94,8 +89,7 @@ function makeIcon(src, v, dest) {
 }
 
 function plist(v, version) {
-	const docTypes = v.plus
-		? `	<key>CFBundleDocumentTypes</key>
+	const docTypes = `	<key>CFBundleDocumentTypes</key>
 	<array>
 		<dict>
 			<key>CFBundleTypeName</key><string>Flower flow</string>
@@ -104,8 +98,7 @@ function plist(v, version) {
 			<key>LSItemContentTypes</key><array><string>public.json</string></array>
 		</dict>
 	</array>
-`
-		: '';
+`;
 	return `<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
@@ -141,7 +134,6 @@ function buildApp(key, v, web, src, version) {
 	for (const arch of ['arm64', 'x86_64']) {
 		const out = path.join(WORK, `${key}-${arch}`);
 		const flags = ['-O', '-target', `${arch}-apple-macos12.0`];
-		if (v.plus) flags.push('-DPLUS');
 		run('swiftc', [...flags, path.join(ROOT, 'shell', 'main.swift'), '-o', out]);
 		slices.push(out);
 	}

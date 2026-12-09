@@ -1,4 +1,4 @@
-// Per-variant web patches. Lite only changes copy; Plus adds features.
+// Flower Plus web patches: archive, timer alert, jump-to-flow and shell hooks.
 
 import fs from 'node:fs';
 import path from 'node:path';
@@ -6,14 +6,6 @@ import { replaceOnce } from './common.mjs';
 
 const SAVED_CAPTION =
 	'up to {MAX_SAVED_FLOWS} flows saved in your browser but lost when you clear cookies';
-
-export function applyLite(src) {
-	replaceOnce(
-		path.join(src, 'src', 'lib', 'components', 'SavedFlows.svelte'),
-		SAVED_CAPTION,
-		'your {MAX_SAVED_FLOWS} most recent flows, saved on this Mac'
-	);
-}
 
 export function applyPlus(src, root) {
 	const lib = path.join(src, 'src', 'lib');

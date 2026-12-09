@@ -1,8 +1,7 @@
 #!/bin/bash
-# Installs Flower Plus (default) or Flower Lite for this user, no admin needed.
+# Installs Flower Plus for this user, no admin needed.
 #
 #   curl -fsSL https://raw.githubusercontent.com/adhabnr-ux/flower-plus/main/install.sh | bash
-#   curl -fsSL https://raw.githubusercontent.com/adhabnr-ux/flower-plus/main/install.sh | bash -s lite
 #
 # Downloads the prebuilt app from this repo's GitHub release, checks its
 # SHA-256 against the value below, installs it to ~/Applications, signs it on
@@ -12,23 +11,19 @@ set -euo pipefail
 
 REPO="adhabnr-ux/flower-plus"
 TAG="v1.1.8"
-SHA_PLUS="17deb9317e4e001fdbcee32cc4c1a4bd1a9880d5b8fea41ebe29fc836eae7c53"
-SHA_LITE="f5d3ae4536f834843558f2dc4f13aa268c5fd2fcb74845c685e29c0d0414555f"
+SHA="17deb9317e4e001fdbcee32cc4c1a4bd1a9880d5b8fea41ebe29fc836eae7c53"
 
 say() { printf '\033[1m==>\033[0m %s\n' "$1"; }
 die() { printf '\033[31mERROR:\033[0m %s\n' "$1" >&2; exit 1; }
 
 if [ "$(uname -s)" != "Darwin" ]; then
-	die "Flower Plus and Flower Lite are Mac apps. On Windows, Linux or a Chromebook, use Flower Desktop instead: https://github.com/adhabnr-ux/debate-flow-desktop"
+	die "Flower Plus is a Mac app. On Windows, Linux or a Chromebook, use Flower Desktop instead: https://github.com/adhabnr-ux/debate-flow-desktop"
 fi
 major="$(sw_vers -productVersion | cut -d. -f1)"
 [ "$major" -ge 12 ] || die "macOS 12 or newer is needed (this Mac has $(sw_vers -productVersion))."
 
-case "${1:-plus}" in
-	plus | Plus) NAME="Flower Plus"; ID="io.github.adhabnr-ux.flower-plus"; SHA="$SHA_PLUS" ;;
-	lite | Lite) NAME="Flower Lite"; ID="io.github.adhabnr-ux.flower-lite"; SHA="$SHA_LITE" ;;
-	*) die "unknown version \"$1\": use plus or lite" ;;
-esac
+NAME="Flower Plus"
+ID="io.github.adhabnr-ux.flower-plus"
 ZIP="${NAME// /-}-mac.zip"
 APPS="$HOME/Applications"
 DEST="$APPS/$NAME.app"

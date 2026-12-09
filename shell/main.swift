@@ -5,18 +5,13 @@
 // Chromium the way the Electron build does. The page gets no network access
 // (CSP plus a content blocker) except WebRTC for Flower's own sharing.
 //
-// Built twice: Flower Lite (plain) and Flower Plus (-D PLUS), which adds the
-// flow archive, Open Flow, jump-to-flow and the timer alert.
+// Flower Plus adds the flow archive, Open Flow, jump-to-flow and the timer
+// alert on top of upstream Flower.
 
 import Cocoa
 import UniformTypeIdentifiers
 import WebKit
 
-#if PLUS
-let isPlus = true
-#else
-let isPlus = false
-#endif
 
 let scheme = "flowerapp"
 let host = "flower"
@@ -153,14 +148,12 @@ final class Bridge: NSObject, WKScriptMessageHandler {
 				let b64 = body["data"] as? String, let data = Data(base64Encoded: b64)
 			else { return }
 			save(data, suggestedName: name, from: message.webView?.window)
-		#if PLUS
 		case "flowerArchive":
 			guard let body = message.body as? [String: Any] else { return }
 			Archive.shared.store(body)
 		case "flowerTimer":
 			timerAlerts += 1
 			TimerAlert.fire()
-		#endif
 		default:
 			break
 		}
@@ -184,7 +177,6 @@ final class Bridge: NSObject, WKScriptMessageHandler {
 	}
 }
 
-#if PLUS
 // MARK: - Plus: flow archive
 
 /// Keeps every flow as a JSON file, one per flow session, named by when it
@@ -283,7 +275,6 @@ enum TimerAlert {
 		if !NSApp.isActive { NSApp.requestUserAttention(.informationalRequest) }
 	}
 }
-#endif
 
 // MARK: - Windows
 
@@ -322,10 +313,8 @@ final class FlowerWindow: NSObject, NSWindowDelegate, WKNavigationDelegate, WKUI
 		content.addUserScript(WKUserScript(source: pageScript, injectionTime: .atDocumentStart, forMainFrameOnly: true))
 		content.add(Bridge.shared, name: "flowerDownload")
 		if smokeTest { content.add(Bridge.shared, name: "flowerSmokeStep") }
-		#if PLUS
 		content.add(Bridge.shared, name: "flowerArchive")
 		content.add(Bridge.shared, name: "flowerTimer")
-		#endif
 		if let rules = Self.ruleList { content.add(rules) }
 		if #available(macOS 12.3, *) { config.preferences.isElementFullscreenEnabled = true }
 
@@ -562,20 +551,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
 
 	// Files opened from Finder or dropped on the Dock icon (Plus).
 	func application(_ application: NSApplication, open urls: [URL]) {
-		#if PLUS
 		pendingFiles += urls.filter { $0.isFileURL }
 		deliverPendingFiles()
-		#endif
 	}
 
 	private func deliverPendingFiles() {
-		#if PLUS
 		guard ready, !pendingFiles.isEmpty else { return }
 		let files = pendingFiles
 		pendingFiles = []
 		let target = FlowerWindow.front ?? FlowerWindow.open()
 		for url in files { openFlowFile(url, in: target) }
-		#endif
 	}
 
 	// MARK: Menu actions
@@ -624,7 +609,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
 		NSWorkspace.shared.open(URL(string: "https://github.com/Ashwagandhae/debate-flow")!)
 	}
 
-	#if PLUS
 	@objc func openFlow(_ sender: Any?) {
 		let panel = NSOpenPanel()
 		panel.allowedContentTypes = [.json]
@@ -651,13 +635,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
 	@objc func showArchive(_ sender: Any?) { Archive.shared.reveal() }
 	@objc func jumpToFlow(_ sender: Any?) { FlowerWindow.front?.run("window.__flowerQuickSwitch && window.__flowerQuickSwitch()") }
 	@objc func toggleChime(_ sender: Any?) { TimerAlert.soundOn.toggle() }
-	#endif
 
 	func validateMenuItem(_ item: NSMenuItem) -> Bool {
-		#if PLUS
 		if item.action == #selector(toggleChime(_:)) { item.state = TimerAlert.soundOn ? .on : .off }
 		if item.action == #selector(jumpToFlow(_:)) { return FlowerWindow.front != nil }
-		#endif
 		return true
 	}
 
@@ -691,13 +672,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
 		])
 
 		var file = [item("New Window", #selector(newWindow(_:)), "n")]
-		#if PLUS
 		file += [item("Open Flow…", #selector(openFlow(_:)), "o")]
-		#endif
 		file += [item("Open Share Link from Clipboard", #selector(openShareLink(_:)))]
-		#if PLUS
 		file += [item("Show Flow Archive", #selector(showArchive(_:)))]
-		#endif
 		file += [.separator(), item("Close Window", #selector(NSWindow.performClose(_:)), "w")]
 		_ = add("File", file)
 
@@ -711,9 +688,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
 			item("Select All", #selector(NSText.selectAll(_:)), "a"),
 		])
 
-		#if PLUS
 		_ = add("Go", [item("Jump to Flow…", #selector(jumpToFlow(_:)), "k")])
-		#endif
 
 		var view = [
 			item("Reload", #selector(reloadPage(_:)), "r"),
@@ -723,9 +698,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
 			item("Zoom Out", #selector(zoomOut(_:)), "-"),
 			.separator(),
 		]
-		#if PLUS
 		view += [item("Chime When a Timer Ends", #selector(toggleChime(_:))), .separator()]
-		#endif
 		view += [item("Enter Full Screen", #selector(NSWindow.toggleFullScreen(_:)), "f", [.command, .control])]
 		_ = add("View", view)
 
@@ -750,7 +723,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
 /// the archive, jump-to-flow and file opening. Writes JSON to
 /// FLOWER_SMOKE_RESULT and exits 0 on success.
 enum SmokeTest {
-	static var result: [String: Any] = ["variant": isPlus ? "plus" : "lite"]
+	static var result: [String: Any] = [:]
 	static var started: Date { launchTime }
 
 	static func finish(_ ok: Bool) {
@@ -845,7 +818,7 @@ enum SmokeTest {
 						&& info["webrtc"] as? Bool == true && info["remoteBlocked"] as? Bool == true
 						&& (info["title"] as? String ?? "").contains("Flower")
 					guard base else { return fail("environment check failed") }
-					if isPlus { phase2(w) } else { finish(true) }
+					phase2(w)
 				} else if waited > 15 {
 					fail("no download within 15s")
 				} else {
@@ -857,7 +830,6 @@ enum SmokeTest {
 		}
 	}
 
-	#if PLUS
 	static func phase2(_ w: FlowerWindow) {
 		var archived: URL?
 		Bridge.shared.onSmokeArchive = { archived = $0 }
@@ -916,9 +888,6 @@ enum SmokeTest {
 			}
 		}
 	}
-	#else
-	static func phase2(_ w: FlowerWindow) { finish(true) }
-	#endif
 }
 
 // MARK: - main

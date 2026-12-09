@@ -1,24 +1,6 @@
-# Flower Lite and Flower Plus
+# Flower Plus
 
-Two alternative Mac builds of [Flower](https://github.com/Ashwagandhae/debate-flow), the debate flowing app. They install next to the existing Electron build (`~/Applications/Flower.app`), which this project never touches.
-
-Both run the same pinned Flower source (`90c1de2`, verified file by file against the same SHA-256 as `debate-flow-desktop`). The difference is the shell: they use a native Swift app with the system WebKit view instead of bundling Chromium through Electron.
-
-| | Flower (Electron) | Flower Lite | Flower Plus |
-|---|---|---|---|
-| App size | 254 MB | 2.5 MB | 2.7 MB |
-| Peak memory during self-test | 435 MB | 204 MB | 220 MB |
-| Page ready after launch | — | ~0.2 s | ~0.2 s |
-| Offline, no telemetry, network blocked except sharing | yes | yes | yes |
-| XLSX duplicate-name fix | yes | yes | yes |
-| Saves the moment you close a window | no (5 s autosave + "leave?" prompt) | yes | yes |
-| Remembers window size, position and zoom | no | yes | yes |
-| Flow archive: every flow kept on disk, not just the last 20 | no | no | yes |
-| Open Flow… (⌘O), double-click or drop a `.json` on the Dock icon | no | no | yes |
-| Jump to Flow (⌘K): search flow names and everything you flowed | no | no | yes |
-| Chime and Dock bounce when a speech or prep timer ends | no | no | yes |
-
-Memory is the summed resident size of each app's processes, sampled while its self-test runs (`scripts/measure.sh`). WebKit's helper processes share system framework pages, so treat it as a rough comparison, not an exact number.
+[Flower](https://github.com/Ashwagandhae/debate-flow), the debate flowing app, as a 2.7 MB native Mac app with a few extras. It installs next to the original desktop build ([Flower Desktop](https://github.com/adhabnr-ux/debate-flow-desktop), `Flower.app`) and never touches it.
 
 ## Install
 
@@ -28,27 +10,38 @@ On a Mac (macOS 12 or newer, Apple Silicon or Intel), open **Terminal** and past
 curl -fsSL https://raw.githubusercontent.com/adhabnr-ux/flower-plus/main/install.sh | bash
 ```
 
-That installs **Flower Plus** to your own `~/Applications` and opens it. No admin password, no Xcode, no Homebrew. For **Flower Lite** instead:
+That installs Flower Plus to your own `~/Applications` and opens it. No admin password, no Xcode, no Homebrew.
 
-```bash
-curl -fsSL https://raw.githubusercontent.com/adhabnr-ux/flower-plus/main/install.sh | bash -s lite
-```
+The installer downloads the prebuilt app (about 1 MB) from this repo's release and checks it against the SHA-256 written in [`install.sh`](install.sh). It then signs the app on your Mac and opens it.
 
-The installer downloads the prebuilt app (about 1 MB) from this repo's release, and checks it against the SHA-256 written in [`install.sh`](install.sh). It then signs the app on your Mac and opens it. Run the command again to update; your flows are kept. It never replaces an app it didn't install, including the original `Flower.app`.
+- **Updating:** run the same command again. Your flows are kept.
+- **Safety:** it never replaces an app it didn't install, including `Flower.app`.
+- **Other systems:** Windows, Linux and Chromebooks aren't supported; use [Flower Desktop](https://github.com/adhabnr-ux/debate-flow-desktop) there.
 
-Windows, Linux and Chromebooks aren't supported by these builds. Use [Flower Desktop](https://github.com/adhabnr-ux/debate-flow-desktop) there.
+## How it differs from Flower
 
-## Using them
+The flowing itself is identical. Both run the same Flower code, pinned to upstream commit `90c1de2` and verified file by file. Flows, shortcuts, sharing, timers and settings all work the same. The differences:
 
-Open them from Spotlight: "Flower Lite" or "Flower Plus". Each keeps its own saved flows and settings; nothing is shared with Flower.app or between the two. As with the Electron build, settings start at their defaults: for LD with +1ar/+2nr, open Settings and set **Debate style → Lincoln Douglas** and **Debate substyle → TOC Circuit**.
+| | Flower (Flower Desktop) | Flower Plus |
+|---|---|---|
+| Built on | Electron: ships its own copy of Chrome | the Mac's own WebKit, through a small Swift app |
+| App size | 254 MB | 2.7 MB |
+| Peak memory during self-test | 435 MB | ~220 MB |
+| Runs on | Mac, Windows, Linux | Mac only |
+| Closing a window | autosave runs at most every 5 s, so it asks "leave?" | saves right then, no prompt |
+| Window size, position, zoom | reset each launch | remembered |
+| Saved flows | the 20 most recent; older ones are deleted | the 20 most recent in the app, plus every flow kept as a file in the Flow Archive |
+| Opening a flow file | drag it in, or File › upload | also File › Open Flow… (⌘O), double-click or "Open With", or drop on the Dock icon |
+| Finding a flow | scroll the tabs | Go › Jump to Flow… (⌘K): search flow names and the text of every box |
+| Timer ends | the time flashes | also a chime (View › Chime When a Timer Ends) and a Dock bounce when the app is in the background |
+| Offline, no tracking, network blocked except partner sharing | yes | yes |
+| Excel export with two same-named flows | fixed | fixed |
 
-**Flower Plus extras**
-- **File › Show Flow Archive** opens `~/Library/Application Support/Flower Plus/Flow Archive`. Each flow session is one JSON file named by start time and tab names, updated on every autosave.
-- **File › Open Flow… (⌘O)** opens any Flower JSON, from the archive or a download from the website. Flower Plus also appears under **Open With** for `.json` files; it does not take over as the default app.
-- **Go › Jump to Flow… (⌘K)**: type part of a flow name, or any text from a box. Arrow keys choose, Enter jumps straight to that flow and box.
-- **View › Chime When a Timer Ends** turns the sound on or off (on by default). The Dock icon bounces either way if Flower Plus is in the background.
+Memory is the summed resident size of each app's processes, sampled while its self-test runs (`scripts/measure.sh`). WebKit's helper processes share system framework pages, so treat it as a rough comparison.
 
-Both keep the Electron build's other features: File › New Window, File › Open Share Link from Clipboard, sharing with partners on the website, and Save dialogs for JSON and Excel downloads.
+Flower Plus keeps its own saved flows and settings, separate from `Flower.app`. To bring flows over, download them as JSON in Flower and open them with ⌘O. Settings start at their defaults: for LD with +1ar/+2nr, open Settings and set **Debate style → Lincoln Douglas** and **Debate substyle → TOC Circuit**.
+
+The Flow Archive lives at `~/Library/Application Support/Flower Plus/Flow Archive`; File › Show Flow Archive opens it. Each flow session is one JSON file, named by start time and tab names and updated on every autosave.
 
 ## Build from source
 
@@ -58,32 +51,35 @@ Needs macOS 12+, Node.js 22.12+ and the Swift compiler from Xcode or the Command
 node build.mjs
 ```
 
-That builds both as universal apps (Apple Silicon and Intel), self-tests each one, zips them into `dist/` for a release, and installs them to `~/Applications`. Use `node build.mjs lite` or `node build.mjs plus` for one, and `--no-install` to leave the result in `dist/`. The installer refuses to write over `Flower.app`, or over any app with a different bundle ID.
+That builds a universal app (Apple Silicon and Intel), self-tests it, zips it into `dist/` for a release, and installs it to `~/Applications`. Add `--no-install` to stop after the zip.
 
-The self-test launches each app with throwaway storage and checks:
+The self-test launches the app with throwaway storage and checks:
 - secure context, storage, BroadcastChannel and WebRTC all work
 - remote requests are blocked
 - two flows with the same name export to a valid `.xlsx`
+- the archive file is written
+- jump-to-flow finds flows by name and by box text
+- the Open Flow hook and the timer alert work
 
-For Plus it also checks the archive file, jump-to-flow (by name and by box text), the Open Flow hook and the timer alert.
+To publish a new version, upload the new zip to a release, then update `TAG` and `SHA` in `install.sh`.
 
 ## Layout
 
 | Path | What it is |
 |---|---|
-| `shell/main.swift` | the native app: `flowerapp://` file server, windows, menus, downloads, save-on-close, Plus features (`-DPLUS`), self-test |
-| `patches/common.mjs` | patches every build gets (the Electron build's four, plus save-on-close) |
-| `patches/variants.mjs` | Lite copy change; Plus archive, timer alert and hooks |
+| `shell/main.swift` | the native app: `flowerapp://` file server, windows, menus, downloads, save-on-close, archive, timer alert, self-test |
+| `patches/common.mjs` | the original desktop build's four patches, plus save-on-close |
+| `patches/variants.mjs` | Flower Plus patches: archive, timer alert, shell hooks |
 | `plus/QuickSwitch.svelte` | the Jump to Flow popup |
-| `overrides/` | static adapter and analytics stub, copied from `debate-flow-desktop` |
+| `overrides/` | static adapter and analytics stub, from Flower Desktop |
 | `scripts/` | upstream fetch and verify, icon renderer, memory measurement, local web server for debugging |
 
 ## Uninstall
 
 ```bash
-rm -rf ~/Applications/Flower\ Lite.app ~/Applications/Flower\ Plus.app
+rm -rf ~/Applications/Flower\ Plus.app
 ```
 
-Saved flows live in WebKit's per-app storage (`~/Library/WebKit/io.github.adhabnr-ux.flower-lite` and `…flower-plus`), and the Plus archive is under `~/Library/Application Support/Flower Plus`.
+Saved flows are in `~/Library/WebKit/io.github.adhabnr-ux.flower-plus`, and the archive is in `~/Library/Application Support/Flower Plus`.
 
 GPL-3.0, the same as Flower.
