@@ -11,7 +11,7 @@ set -euo pipefail
 
 REPO="adhabnr-ux/vld-flow"
 TAG="v1.1.8"
-SHA="99f6b0ac484e801436b7292af93c3e3898fb73a7583e2a33bdca9ef7626efffe"
+SHA="cc65be61dbd51ed6ed124639e45d48176223556eb7d131a33027ffba99a0d085"
 
 say() { printf '\033[1m==>\033[0m %s\n' "$1"; }
 die() { printf '\033[31mERROR:\033[0m %s\n' "$1" >&2; exit 1; }
