@@ -101,7 +101,7 @@
 		{:else}
 			<p class="empty">
 				{#if $nodes.root.children.length === 0}
-					No flows yet. Start a round with the new round button.
+					No flows yet. Start a round with Round › New Round (⌘⇧N).
 				{:else}
 					Every argument on the flow has an answer.
 				{/if}

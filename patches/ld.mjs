@@ -17,13 +17,8 @@ function replaceBlockOnce(file, startMarker, endMarker, replacement) {
 // Varsity LD on the national circuit: 6-3-7-3-4-6-3, 4 minutes prep each.
 const LD_STYLE = `	lincolnDouglas: {
 		flows: [
-			{ name: 'AC', columns: ['AC', 'NC', '1AR', '2NR', '2AR'], starterBoxes: ['type here'], invert: false },
-			{ name: 'NC', columns: ['NC', '1AR', '2NR', '2AR'], starterBoxes: ['type here'], invert: true },
-			{ name: 'T / theory', columns: ['NC', '1AR', '2NR', '2AR'], starterBoxes: ['type here'], invert: true },
-			{ name: 'K', columns: ['NC', '1AR', '2NR', '2AR'], starterBoxes: ['type here'], invert: true },
-			{ name: '1AR', columns: ['1AR', '2NR', '2AR'], starterBoxes: ['type here'], invert: false },
-			{ name: '1AR theory', columns: ['1AR', '2NR', '2AR'], starterBoxes: ['type here'], invert: false },
-			{ name: '2NR', columns: ['2NR', '2AR'], starterBoxes: ['type here'], invert: true }
+			{ name: '1AC', columns: ['AC', 'NC', '1AR', '2NR', '2AR'], starterBoxes: ['type here'], invert: false },
+			{ name: '1NC', columns: ['NC', '1AR', '2NR', '2AR'], starterBoxes: ['type here'], invert: true }
 		],
 		timerSpeeches: [
 			{ name: 'AC', time: 6 * 60 * 1000, secondary: false },
@@ -222,36 +217,14 @@ export function applyLD(src, root) {
 		"\t\tif (loaded != null && !isLDNodes(loaded.nodes)) {\n\t\t\topenPopup(Message, 'File Message', { message: NOT_LD_MESSAGE, error: true });\n\t\t\treturn;\n\t\t}\n\t\tif (loaded != null) {\n\t\t\tif (!unsavedChanges ||"
 	);
 
-	// 8. A "new round" button above the sheet buttons.
-	const addTab = path.join(comps, 'AddTab.svelte');
-	replaceOnce(
-		addTab,
-		'\t<div class="buttons">\n\t\t{#each currentStyleTemplates as flow, index}',
-		`\t<div class="buttons">
-		<Button
-			text="new round"
-			icon="add"
-			tooltip="pick your side and start fresh AC and NC sheets"
-			shortcut={['command', 'shift', 'n']}
-			on:click={newRound}
-		/>
-		{#each currentStyleTemplates as flow, index}`
-	);
-
-	replaceOnce(
-		addTab,
-		'\t$: currentStyleTemplates = hasSwitch && switchSpeakers ? flippedTemplates : templates;\n</script>',
-		'\t$: currentStyleTemplates = hasSwitch && switchSpeakers ? flippedTemplates : templates;\n\n\tfunction newRound() {\n\t\t(window as any).__vldNewRound?.();\n\t}\n</script>'
-	);
-
 	// 9. Shortcuts list: the real keys for new sheets, plus VLD FLOW's own.
 	const shortcuts = path.join(comps, 'Shortcuts.svelte');
 	replaceOnce(
 		shortcuts,
 		`				{ keys: ['commandControl', 'n'], description: 'Create new primary flow' },
 				{ keys: ['commandControl', 'shift', 'n'], description: 'Create new secondary flow' },`,
-		`				{ keys: ['control', 'n'], description: 'New AC sheet' },
-				{ keys: ['control', 'shift', 'n'], description: 'New NC sheet' },`
+		`				{ keys: ['control', 'n'], description: 'New 1AC sheet' },
+				{ keys: ['control', 'shift', 'n'], description: 'New 1NC sheet' },`
 	);
 	replaceOnce(
 		shortcuts,

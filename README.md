@@ -3,7 +3,7 @@
 A flowing app built only for **varsity Lincoln-Douglas** on the national circuit. It's [Flower](https://github.com/Ashwagandhae/debate-flow) locked to LD, with tools for the middle of a round:
 - a speech checklist of what to answer, extend and watch
 - a list of every unanswered or dropped argument
-- position sheets for T, theory and Ks
+- two sheets: 1AC and 1NC
 - No settings: notes always open, timer sounds always on
 - Icon: Abraham Lincoln and Stephen A. Douglas, the debaters of 1858 (public-domain photographs, credits in `assets/CREDITS.md`)
 - the timers on the keyboard
@@ -33,7 +33,7 @@ Nothing to set up and nothing to switch: there is no debate-style or substyle se
 | | |
 |---|---|
 | Sheets | **AC** (AC · NC · 1AR · 2NR · 2AR), **NC** (NC · 1AR · 2NR · 2AR), **1AR** and **2NR** for new arguments in the rebuttals |
-| Position sheets | **T / theory** and **K** off the NC, **1AR theory** off the 1AR. Blank, like every other sheet. |
+| Sheets | Two: **1AC** (AC, NC, 1AR, 2NR, 2AR columns) and **1NC** (NC, 1AR, 2NR, 2AR). Nothing else in the sidebar's add list. |
 | Speech timer | AC 6:00, CX 3:00, NC 7:00, CX 3:00, 1AR 4:00, 2NR 6:00, 2AR 3:00 |
 | Prep | 4:00 aff, 4:00 neg |
 
@@ -69,7 +69,6 @@ Offline by design: no tracking, and the page can't reach the internet except for
 | Peak memory during self-test | ~435 MB | ~220 MB |
 | Runs on | Mac, Windows, Linux | Mac only |
 | Round setup, speech checklist, unanswered/dropped list, jump, my-prep and timer keys, 30 s warning | no | yes |
-| T / theory, K and 1AR theory sheets | no | yes |
 | Settings | many | none: notes always open |
 | Opens flows from other formats | yes | no, LD only |
 | Flow archive beyond the 20 most recent | no | yes |
@@ -113,7 +112,7 @@ To publish a new version, upload the zip to a release, then update `TAG` and `SH
 | `shell/main.swift` | the native app: file server, windows, menus, downloads, save-on-close, archive, timer alerts, self-test |
 | `patches/common.mjs` | offline build, no analytics, share links, Excel fix, save-on-close |
 | `patches/pro.mjs` | archive, timer alert, jump-to-flow and open-file hooks |
-| `patches/ld.mjs` | the LD lock, LD sheets and times, position sheets, 30 s warning, timer keys, round setup, LD-only file guard |
+| `patches/ld.mjs` | the LD lock, LD sheets (1AC, 1NC) and times, 30 s warning, timer keys, round setup, LD-only file guard |
 | `pro/ld.ts` | LD rules shared by the panels: what counts as LD, unanswered and dropped, speakers |
 | `pro/*.svelte` | Jump to Flow, Unanswered Arguments, Round Setup and Speech Checklist panels |
 

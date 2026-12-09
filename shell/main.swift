@@ -880,12 +880,12 @@ enum SmokeTest {
 		  pc.close();
 		} catch (e) { info.webrtc = String(e); }
 		try { await fetch('https://example.com/'); info.remoteBlocked = false; } catch { info.remoteBlocked = true; }
-		info.ldSheets = ['AC', 'NC', 'T / theory', 'K', '1AR', '1AR theory', '2NR'].every((t) => byText(t));
+		info.ldSheets = !!byText('1AC') && !!byText('1NC') && ['T / theory', 'K', '1AR', '1AR theory', '2NR', 'AC', 'NC'].every((t) => !byText(t));
 		info.otherStyles = !!(byText('aff') || byText('neg') || byText('pro') || byText('con'));
 		info.newRoundButton = !!byText('new round');
 		for (let i = 0; i < 2; i++) {
-		  const aff = byText('AC');
-		  if (!aff) return { ...info, error: 'no AC sheet button' };
+		  const aff = byText('1AC');
+		  if (!aff) return { ...info, error: 'no 1AC sheet button' };
 		  aff.click();
 		  await sleep(800);
 		  const title = [...document.querySelectorAll('textarea[placeholder="type name here"]')].find((t) => t.offsetParent !== null);
@@ -920,7 +920,7 @@ enum SmokeTest {
 						&& info["webrtc"] as? Bool == true && info["remoteBlocked"] as? Bool == true
 						&& (info["title"] as? String ?? "") == "VLD FLOW"
 						&& info["ldSheets"] as? Bool == true && info["otherStyles"] as? Bool == false
-						&& info["newRoundButton"] as? Bool == true
+						&& info["newRoundButton"] as? Bool == false
 					guard base else { return fail("environment check failed") }
 					phase2(w)
 				} else if waited > 15 {
