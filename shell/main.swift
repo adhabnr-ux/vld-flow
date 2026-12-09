@@ -266,23 +266,15 @@ extension DateFormatter {
 // MARK: - Timer alert
 
 enum TimerAlert {
-	static var soundOn: Bool {
-		get { UserDefaults.standard.object(forKey: "timerChime") as? Bool ?? true }
-		set { UserDefaults.standard.set(newValue, forKey: "timerChime") }
-	}
-	static var warnOn: Bool {
-		get { UserDefaults.standard.object(forKey: "timerWarning") as? Bool ?? true }
-		set { UserDefaults.standard.set(newValue, forKey: "timerWarning") }
-	}
 	/// "warn": 30 seconds left, a soft tick. "done": time's up, a chime and a
 	/// Dock bounce if VLD FLOW is in the background.
 	static func fire(_ kind: String) {
 		if smokeTest { return }
 		if kind == "warn" {
-			if warnOn { NSSound(named: "Tink")?.play() }
+			NSSound(named: "Tink")?.play()
 			return
 		}
-		if soundOn { NSSound(named: "Glass")?.play() }
+		NSSound(named: "Glass")?.play()
 		if !NSApp.isActive { NSApp.requestUserAttention(.informationalRequest) }
 	}
 }
@@ -652,17 +644,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
 
 	@objc func showArchive(_ sender: Any?) { Archive.shared.reveal() }
 	@objc func jumpToFlow(_ sender: Any?) { FlowerWindow.front?.run("window.__flowerQuickSwitch && window.__flowerQuickSwitch()") }
-	@objc func toggleChime(_ sender: Any?) { TimerAlert.soundOn.toggle() }
-	@objc func toggleWarning(_ sender: Any?) { TimerAlert.warnOn.toggle() }
 
 	// Varsity LD, mid-round.
 	@objc func newRound(_ sender: Any?) { (FlowerWindow.front ?? FlowerWindow.open()).run("window.__vldNewRound && window.__vldNewRound()") }
 	@objc func checklist(_ sender: Any?) { FlowerWindow.front?.run("window.__vldChecklist && window.__vldChecklist()") }
 	@objc func myPrep(_ sender: Any?) { FlowerWindow.front?.run("window.__vldMyPrep && window.__vldMyPrep()") }
-	@objc func cxForAC(_ sender: Any?) { FlowerWindow.front?.run("window.__vldInsertCX && window.__vldInsertCX('AC')") }
-	@objc func cxForNC(_ sender: Any?) { FlowerWindow.front?.run("window.__vldInsertCX && window.__vldInsertCX('NC')") }
 	@objc func unanswered(_ sender: Any?) { FlowerWindow.front?.run("window.__vldUnanswered && window.__vldUnanswered()") }
-	@objc func toggleNotes(_ sender: Any?) { FlowerWindow.front?.run("window.__vldToggleNotes && window.__vldToggleNotes()") }
 	@objc func speechTimer(_ sender: Any?) { timer("speech") }
 	@objc func nextSpeech(_ sender: Any?) { timer("next") }
 	@objc func affPrep(_ sender: Any?) { timer("aff") }
@@ -672,11 +659,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
 	}
 
 	func validateMenuItem(_ item: NSMenuItem) -> Bool {
-		if item.action == #selector(toggleChime(_:)) { item.state = TimerAlert.soundOn ? .on : .off }
-		if item.action == #selector(toggleWarning(_:)) { item.state = TimerAlert.warnOn ? .on : .off }
 		let needsWindow: [Selector] = [
-			#selector(jumpToFlow(_:)), #selector(unanswered(_:)), #selector(toggleNotes(_:)), #selector(speechTimer(_:)),
-			#selector(checklist(_:)), #selector(myPrep(_:)), #selector(cxForAC(_:)), #selector(cxForNC(_:)),
+			#selector(jumpToFlow(_:)), #selector(unanswered(_:)), #selector(speechTimer(_:)),
+			#selector(checklist(_:)), #selector(myPrep(_:)),
 			#selector(nextSpeech(_:)), #selector(affPrep(_:)), #selector(negPrep(_:)),
 		]
 		if let action = item.action, needsWindow.contains(action) { return FlowerWindow.front != nil }
@@ -735,10 +720,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
 			item("Speech Checklist…", #selector(checklist(_:)), "l"),
 			item("Unanswered Arguments…", #selector(unanswered(_:)), "u"),
 			item("Jump to Flow…", #selector(jumpToFlow(_:)), "k"),
-			.separator(),
-			item("Add CX Questions for the AC", #selector(cxForAC(_:))),
-			item("Add CX Questions for the NC", #selector(cxForNC(_:))),
-			item("Show or Hide Notes", #selector(toggleNotes(_:)), "j"),
 		])
 
 		_ = add("Timer", [
@@ -748,9 +729,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
 			item("Start or Pause My Prep", #selector(myPrep(_:)), "p"),
 			item("Start or Pause Aff Prep", #selector(affPrep(_:)), "1"),
 			item("Start or Pause Neg Prep", #selector(negPrep(_:)), "2"),
-			.separator(),
-			item("Tick at 30 Seconds Left", #selector(toggleWarning(_:))),
-			item("Chime When Time Is Up", #selector(toggleChime(_:))),
 		])
 
 		var view = [
@@ -850,7 +828,7 @@ enum SmokeTest {
 		const t = box(nc, nc, 'T: must defend the whole resolution');
 		box(t, nc, 'We meet: the aff defends the whole res');
 		box(nc, nc, 'DA: banning lies kills diplomacy, extinction');
-		window.__flowerOpenJson(JSON.stringify({ version: 1, nodes, sideDocText: 'Round: Round 4\\nSide: Aff\\nOpponent: Jane Doe\\nJudge: Lee\\n\\nCX on the NC\\n- What is your standard, and how does it compare to mine?\\n- Which offense links to which framework?\\n' }));
+		window.__flowerOpenJson(JSON.stringify({ version: 1, nodes, sideDocText: 'Round: Round 4\\nSide: Aff\\nOpponent: Jane Doe\\nJudge: Lee\\n\\nNC is util, asked about the AC standard in CX\\n' }));
 		await sleep(900);
 		return {};
 		""") { _ in
@@ -919,8 +897,9 @@ enum SmokeTest {
 		  await sleep(300);
 		}
 		const icons = [...document.querySelectorAll('button')].filter((b) => b.innerText.trim() === '');
-		if (!icons[2]) return { ...info, error: 'no file button' };
-		icons[2].click();
+		// Sidebar icons: help, file, share (no settings button in VLD FLOW).
+		if (!icons[1]) return { ...info, error: 'no file button' };
+		icons[1].click();
 		await sleep(800);
 		const xlsx = byText('download as XLSX');
 		if (!xlsx) return { ...info, error: 'no XLSX button' };
@@ -1042,11 +1021,10 @@ enum SmokeTest {
 		const myPrepRunning = prepInputs.length === 3 && prepInputs[0].disabled && !prepInputs[1].disabled;
 		window.__vldMyPrep();
 		await sleep(300);
-		window.__vldInsertCX('NC');
-		await sleep(600);
 		const notes = [...document.querySelectorAll('textarea')].map((t) => t.value).find((v) => v.includes('Opponent: Test Opp')) ?? '';
-		const cxInserted = notes.includes('CX on the NC') && notes.includes('RVIs');
-		return { checklist, checklistTitle, refusedPolicy, setupAsksSide, title, myPrepRunning, cxInserted, unanswered, speechRunning, speechPaused, speeches, sheets, saved, listed, filtered, boxHits, closed, openHook: typeof window.__flowerOpenJson === 'function' };
+		const notesOpen = notes.length > 0;
+		const noSettings = !document.body.innerHTML.includes('M91.2583 35.059') && localStorage.getItem('settings') === null;
+		return { checklist, checklistTitle, refusedPolicy, setupAsksSide, title, myPrepRunning, notesOpen, noSettings, unanswered, speechRunning, speechPaused, speeches, sheets, saved, listed, filtered, boxHits, closed, openHook: typeof window.__flowerOpenJson === 'function' };
 		""") { info in
 			result["pro"] = info
 			if let e = info["error"] as? String { return fail(e) }
@@ -1067,7 +1045,7 @@ enum SmokeTest {
 					&& info["checklistTitle"] as? String == "Answer in your NC 1"
 					&& info["refusedPolicy"] as? Bool == true && info["setupAsksSide"] as? Bool == true
 					&& info["title"] as? String == "Aff vs Test Opp, Round 1"
-					&& info["myPrepRunning"] as? Bool == true && info["cxInserted"] as? Bool == true
+					&& info["myPrepRunning"] as? Bool == true && info["notesOpen"] as? Bool == true && info["noSettings"] as? Bool == true
 				guard ok else { return fail("VLD FLOW feature check failed") }
 				if let dir = env["FLOWER_SMOKE_SNAPSHOT"] { snapshots(w, dir) } else { finish(true) }
 			}

@@ -86,26 +86,6 @@ export function collectUnanswered(n: Nodes): ArgItem[] {
 	return items;
 }
 
-/** CX questions worth asking in varsity LD, by the speech being questioned. */
-export const CX_QUESTIONS: Record<'AC' | 'NC', string[]> = {
-	AC: [
-		'What is your standard, and why does it come first?',
-		'Which contention links to the standard, and how?',
-		'Are there spikes or a priori arguments? Where are they?',
-		'What is your advocacy, and is it topical?',
-		'If it is a K aff: what is the role of the ballot?',
-		'Which arguments are you saying I can’t contest?'
-	],
-	NC: [
-		'What is your standard, and how does it compare to mine?',
-		'What is the status of the CP or the alt: conditional, dispositional?',
-		'On T or theory: interp, violation, drop the debater or the argument, competing interps or reasonability, RVIs?',
-		'Which offense links to which framework?',
-		'What does the alt do, and what is the role of the ballot?',
-		'Which perm do you say doesn’t work, and why?'
-	]
-};
-
 export type RoundInfo = { side: Side; opponent: string; judge: string; round: string };
 
 export function roundTitle(r: RoundInfo | null): string {

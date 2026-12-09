@@ -19,10 +19,10 @@ const LD_STYLE = `	lincolnDouglas: {
 		flows: [
 			{ name: 'AC', columns: ['AC', 'NC', '1AR', '2NR', '2AR'], starterBoxes: ['type here'], invert: false },
 			{ name: 'NC', columns: ['NC', '1AR', '2NR', '2AR'], starterBoxes: ['type here'], invert: true },
-			{ name: 'T / theory', columns: ['NC', '1AR', '2NR', '2AR'], starterBoxes: ['Interp', 'Violation', 'Standards', 'Voters: DTD or DTA, CI or reasonability, RVIs'], invert: true },
-			{ name: 'K', columns: ['NC', '1AR', '2NR', '2AR'], starterBoxes: ['Framework / ROB', 'Link', 'Impact', 'Alt'], invert: true },
+			{ name: 'T / theory', columns: ['NC', '1AR', '2NR', '2AR'], starterBoxes: ['type here'], invert: true },
+			{ name: 'K', columns: ['NC', '1AR', '2NR', '2AR'], starterBoxes: ['type here'], invert: true },
 			{ name: '1AR', columns: ['1AR', '2NR', '2AR'], starterBoxes: ['type here'], invert: false },
-			{ name: '1AR theory', columns: ['1AR', '2NR', '2AR'], starterBoxes: ['Interp', 'Violation', 'Standards', 'Voters: DTD or DTA, CI or reasonability, RVIs'], invert: false },
+			{ name: '1AR theory', columns: ['1AR', '2NR', '2AR'], starterBoxes: ['type here'], invert: false },
 			{ name: '2NR', columns: ['2NR', '2AR'], starterBoxes: ['type here'], invert: true }
 		],
 		timerSpeeches: [
@@ -159,7 +159,7 @@ export function applyLD(src, root) {
 	replaceOnce(
 		page,
 		"\timport QuickSwitch from '$lib/components/QuickSwitch.svelte';",
-		"\timport QuickSwitch from '$lib/components/QuickSwitch.svelte';\n\timport Unanswered from '$lib/components/Unanswered.svelte';\n\timport RoundSetup from '$lib/components/RoundSetup.svelte';\n\timport SpeechChecklist from '$lib/components/SpeechChecklist.svelte';\n\timport { CX_QUESTIONS, isLDNodes, loadRound, NOT_LD_MESSAGE, roundTitle, saveRound, type RoundInfo } from '$lib/models/ld';\n\timport { forceSaveNodes, unsetFlowKey } from '$lib/models/autoSave';"
+		"\timport QuickSwitch from '$lib/components/QuickSwitch.svelte';\n\timport Unanswered from '$lib/components/Unanswered.svelte';\n\timport RoundSetup from '$lib/components/RoundSetup.svelte';\n\timport SpeechChecklist from '$lib/components/SpeechChecklist.svelte';\n\timport { isLDNodes, loadRound, NOT_LD_MESSAGE, roundTitle, saveRound, type RoundInfo } from '$lib/models/ld';\n\timport { forceSaveNodes, unsetFlowKey } from '$lib/models/autoSave';"
 	);
 	replaceOnce(
 		page,
@@ -172,12 +172,6 @@ export function applyLD(src, root) {
 		`\t\tconst openOnce = (component: any, title: string) => {
 			if (get(popups).some((p) => p.component === component)) return;
 			openPopup(component, title);
-		};
-		const showNotes = () => {
-			if (!settings.data.showSideDoc.value) {
-				settings.setValue('showSideDoc', true);
-				settings.saveToLocalStorage();
-			}
 		};
 		document.title = roundTitle(loadRound());
 		(window as any).__vldNewRound = () => openOnce(RoundSetup, 'New round');
@@ -213,19 +207,9 @@ export function applyLD(src, root) {
 			(window as any).__vldTimer?.(r.side);
 		};
 		(window as any).__vldChecklist = () => openOnce(SpeechChecklist, 'Speech checklist');
-		(window as any).__vldInsertCX = (speech: 'AC' | 'NC') => {
-			const block = [\`CX on the \${speech}\`, ...CX_QUESTIONS[speech].map((q) => \`- \${q}\`)].join('\\n');
-			const text = $sideDocText.trimEnd();
-			$sideDocText = (text ? text + '\\n\\n' : '') + block + '\\n';
-			showNotes();
-		};
 		(window as any).__vldUnanswered = () => {
 			if (get(popups).some((p) => p.component === Unanswered)) return;
 			openPopup(Unanswered, 'Unanswered arguments');
-		};
-		(window as any).__vldToggleNotes = () => {
-			settings.setValue('showSideDoc', !settings.data.showSideDoc.value);
-			settings.saveToLocalStorage();
 		};
 		(window as any).__vldSheets = () =>
 			$nodes.root.children.map((id) => $nodes[id]?.value.columns.join(' '));
@@ -285,10 +269,66 @@ export function applyLD(src, root) {
 				{ keys: ['command', 't'], description: 'Start or pause the speech timer' },
 				{ keys: ['command', ']'], description: 'Next speech' },
 				{ keys: ['command', '1'], description: 'Start or pause aff prep' },
-				{ keys: ['command', '2'], description: 'Start or pause neg prep' },
-				{ keys: ['command', 'j'], description: 'Show or hide the notes panel' }
+				{ keys: ['command', '2'], description: 'Start or pause neg prep' }
 			]
 		},
 `
+	);
+
+	// 10. No settings at all: defaults only, notes always open. The gear button,
+	//     the settings popup, settings files and saved settings are all gone.
+	replaceOnce(
+		settingsTs,
+		"\tshowSideDoc: {\n\t\tname: 'Show notes doc',\n\t\tvalue: false,\n\t\tauto: false,",
+		"\tshowSideDoc: {\n\t\tname: 'Show notes doc',\n\t\tvalue: true,\n\t\tauto: true,"
+	);
+	replaceOnce(
+		settingsTs,
+		"\tloadFromLocalStorage() {\n\t\tconst settingsData = localStorage.getItem('settings');",
+		"\tloadFromLocalStorage() {\n\t\tlocalStorage.removeItem('settings');\n\t\treturn;\n\t\tconst settingsData = localStorage.getItem('settings');"
+	);
+	replaceOnce(
+		settingsTs,
+		"\tsaveToLocalStorage() {\n\t\tconst jsonData = this.convertSettingsToJson();\n\t\tlocalStorage.setItem('settings', jsonData);",
+		"\tsaveToLocalStorage() {\n\t\treturn;"
+	);
+	replaceOnce(page, "\timport Settings from '$lib/components/Settings.svelte';\n", '');
+	replaceOnce(
+		page,
+		`						{
+							icon: 'gear',
+							onclick: () => openPopup(Settings, 'Settings'),
+							tooltip: 'settings',
+							tutorialHighlight: 2
+						},
+`,
+		''
+	);
+	replaceOnce(
+		page,
+		"\t\tif (dataObj['isSettings']) {\n\t\t\timportSettingsJson(dataObj);\n\t\t\treturn;\n\t\t}",
+		"\t\tif (dataObj['isSettings']) {\n\t\t\topenPopup(Message, 'File Message', { message: 'VLD FLOW has no settings, so settings files can’t be opened.', error: true });\n\t\t\treturn;\n\t\t}"
+	);
+	const tutorial = path.join(comps, 'Tutorial.svelte');
+	replaceOnce(
+		tutorial,
+		`				{#if $tutorialStep > 1}
+					<span in:tutorialSpan>
+						to open <span class="primary">settings</span>,
+					</span>
+				{/if}
+`,
+		''
+	);
+	replaceOnce(
+		tutorial,
+		`				<div class="instruction" in:tutorialSpan={{ delay: delay * 4 }}>
+					<Icon name="gear" />
+					<p>
+						click on <span class="primary">settings</span> to customize
+					</p>
+				</div>
+`,
+		''
 	);
 }

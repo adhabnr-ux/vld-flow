@@ -4,7 +4,7 @@ A flowing app built only for **varsity Lincoln-Douglas** on the national circuit
 - a speech checklist of what to answer, extend and watch
 - a list of every unanswered or dropped argument
 - position sheets for T, theory and Ks
-- CX question sets
+- No settings: notes always open, timer sounds always on
 - the timers on the keyboard
 
 A 2.8 MB native Mac app.
@@ -23,7 +23,7 @@ That installs VLD FLOW to your own `~/Applications` and opens it. No admin passw
 
 - **Verified download:** the installer checks the app against the SHA-256 written in [`install.sh`](install.sh), then signs it on your Mac.
 - **Safe for other apps:** it never replaces an app it didn't install, including the original Flower desktop app.
-- **Coming from Flower Plus:** your flows, Flow Archive and settings move over automatically, and the old app goes to the Trash.
+- **Coming from Flower Plus:** your flows and Flow Archive move over automatically, and the old app goes to the Trash.
 
 ## Built for LD
 
@@ -32,7 +32,7 @@ Nothing to set up and nothing to switch: there is no debate-style or substyle se
 | | |
 |---|---|
 | Sheets | **AC** (AC · NC · 1AR · 2NR · 2AR), **NC** (NC · 1AR · 2NR · 2AR), **1AR** and **2NR** for new arguments in the rebuttals |
-| Position sheets | **T / theory** and **K** off the NC, **1AR theory** off the 1AR. They start with the boxes you flow: interp, violation, standards, voters (DTD or DTA, CI or reasonability, RVIs); or framework / ROB, link, impact, alt. |
+| Position sheets | **T / theory** and **K** off the NC, **1AR theory** off the 1AR. Blank, like every other sheet. |
 | Speech timer | AC 6:00, CX 3:00, NC 7:00, CX 3:00, 1AR 4:00, 2NR 6:00, 2AR 3:00 |
 | Prep | 4:00 aff, 4:00 neg |
 
@@ -47,12 +47,10 @@ Nothing to set up and nothing to switch: there is no debate-style or substyle se
 | ⌘P | Start or pause **your** prep (from the side you picked) |
 | ⌘1 / ⌘2 | Start or pause aff prep / neg prep |
 | ⌘T / ⌘] | Start or pause the speech timer / next speech |
-| ⌘J | Show or hide notes |
-| Round menu | **Add CX questions for the AC** (standard, links, spikes, advocacy, ROB) or **for the NC** (standard comparison, condo status, T and theory paradigm issues, alt, perms) into your notes |
 
 ![Round setup: your side is required, everything else is optional](docs/new-round.png)
 
-- **Timer alerts:** a soft tick at 30 seconds left and a chime at 0:00, plus a Dock bounce if VLD FLOW is in the background. Turn either sound off in the **Timer** menu.
+- **Timer alerts:** a soft tick at 30 seconds left and a chime at 0:00, plus a Dock bounce if VLD FLOW is in the background.
 - **Nothing is lost:** every flow is saved the moment you close the window. Each round is also kept as a file in the Flow Archive (File › Show Flow Archive), so the 20-flow limit never deletes anything.
 - **Opening flows:** File › Open Flow… (⌘O) opens any LD flow JSON, including LD flows from the Flower website.
 - **Everything else from Flower is still there:** cross-outs, bold, extensions, the Excel export (fixed for two same-named flows), partner sharing, and the full shortcut list under the help button.
@@ -70,7 +68,8 @@ Offline by design: no tracking, and the page can't reach the internet except for
 | Peak memory during self-test | ~435 MB | ~220 MB |
 | Runs on | Mac, Windows, Linux | Mac only |
 | Round setup, speech checklist, unanswered/dropped list, jump, my-prep and timer keys, 30 s warning | no | yes |
-| T / theory, K and 1AR theory sheets, CX question sets | no | yes |
+| T / theory, K and 1AR theory sheets | no | yes |
+| Settings | many | none: notes always open |
 | Opens flows from other formats | yes | no, LD only |
 | Flow archive beyond the 20 most recent | no | yes |
 
@@ -104,7 +103,7 @@ The self-test launches the app with throwaway storage and checks:
 - **Timers:** the speech timer starts and pauses from the keyboard.
 - **New round:** the setup asks for a side first, and the round creates exactly an AC and an NC sheet and sets the title.
 - **Speech checklist:** planning the NC, the untouched AC argument is listed under "Answer".
-- **Your prep and CX questions:** ⌘P runs only your side's prep, and the CX questions land in your notes.
+- **Your prep, notes and settings:** ⌘P runs only your side's prep, the notes panel is open, and there is no settings button or saved settings.
 
 To publish a new version, upload the zip to a release, then update `TAG` and `SHA` in `install.sh`.
 
@@ -114,7 +113,7 @@ To publish a new version, upload the zip to a release, then update `TAG` and `SH
 | `patches/common.mjs` | offline build, no analytics, share links, Excel fix, save-on-close |
 | `patches/pro.mjs` | archive, timer alert, jump-to-flow and open-file hooks |
 | `patches/ld.mjs` | the LD lock, LD sheets and times, position sheets, 30 s warning, timer keys, round setup, LD-only file guard |
-| `pro/ld.ts` | LD rules shared by the panels: what counts as LD, unanswered and dropped, speakers, CX questions |
+| `pro/ld.ts` | LD rules shared by the panels: what counts as LD, unanswered and dropped, speakers |
 | `pro/*.svelte` | Jump to Flow, Unanswered Arguments, Round Setup and Speech Checklist panels |
 
 ## Uninstall
