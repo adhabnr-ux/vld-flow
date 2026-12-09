@@ -46,24 +46,34 @@ NEW="$TMP/unpacked/$NAME.app"
 [ -d "$NEW" ] || die "the download did not contain $NAME.app"
 
 # VLD FLOW used to be called Flower Plus. Bring its flows, archive and
-# settings across (only if VLD FLOW has none yet), then put the old app in
-# the Trash, where it can still be restored.
+# settings across (only where VLD FLOW has none of its own yet), then put the
+# old app in the Trash, where it can still be restored.
 OLD_NAME="Flower Plus"
 OLD_ID="io.github.adhabnr-ux.flower-plus"
 OLD_APP="$APPS/$OLD_NAME.app"
+OLD_WK="$HOME/Library/WebKit/$OLD_ID"
+NEW_WK="$HOME/Library/WebKit/$ID"
+OLD_SUPPORT="$HOME/Library/Application Support/$OLD_NAME"
+NEW_SUPPORT="$HOME/Library/Application Support/$NAME"
+trash() { mv "$1" "$HOME/.Trash/$(basename "$1") $(date "+%Y-%m-%d %H.%M.%S")"; }
+quit_app() {
+	if pgrep -xq "$1"; then
+		say "Closing $1 (your flows are saved first)"
+		osascript -e "quit app \"$1\"" >/dev/null 2>&1 || true
+		for _ in 1 2 3 4 5 6 7 8 9 10; do pgrep -xq "$1" || break; sleep 0.5; done
+		sleep 1 # let WebKit finish writing storage
+	fi
+}
 old_id="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$OLD_APP/Contents/Info.plist" 2>/dev/null || true)"
-if [ "$old_id" = "$OLD_ID" ] || [ -d "$HOME/Library/WebKit/$OLD_ID" ]; then
-	if pgrep -xq "$OLD_NAME"; then
-		say "Closing $OLD_NAME (your flows are saved first)"
-		osascript -e "quit app \"$OLD_NAME\"" >/dev/null 2>&1 || true
-		for _ in 1 2 3 4 5 6 7 8 9 10; do pgrep -xq "$OLD_NAME" || break; sleep 0.5; done
-	fi
+# Saved flows live in WebsiteData/Default; the folder alone can exist without any.
+if [ "$old_id" = "$OLD_ID" ] || [ -d "$OLD_WK/WebsiteData/Default" ] || [ -d "$OLD_SUPPORT" ]; then
+	quit_app "$OLD_NAME"
 	moved=0
-	if [ -d "$HOME/Library/WebKit/$OLD_ID" ] && [ ! -e "$HOME/Library/WebKit/$ID" ]; then
-		mv "$HOME/Library/WebKit/$OLD_ID" "$HOME/Library/WebKit/$ID" && moved=1
+	if [ -d "$OLD_WK/WebsiteData/Default" ] && [ ! -d "$NEW_WK/WebsiteData/Default" ]; then
+		quit_app "$NAME"
+		[ -e "$NEW_WK" ] && trash "$NEW_WK"
+		mv "$OLD_WK" "$NEW_WK" && moved=1
 	fi
-	OLD_SUPPORT="$HOME/Library/Application Support/$OLD_NAME"
-	NEW_SUPPORT="$HOME/Library/Application Support/$NAME"
 	if [ -d "$OLD_SUPPORT" ] && [ ! -e "$NEW_SUPPORT" ]; then
 		mv "$OLD_SUPPORT" "$NEW_SUPPORT" && moved=1
 	fi
@@ -80,11 +90,7 @@ fi
 if [ -e "$DEST" ]; then
 	existing="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$DEST/Contents/Info.plist" 2>/dev/null || true)"
 	[ "$existing" = "$ID" ] || die "$DEST already exists and is a different app, so it was left alone."
-	if pgrep -xq "$NAME"; then
-		say "Closing the running $NAME (your flows are saved first)"
-		osascript -e "quit app \"$NAME\"" >/dev/null 2>&1 || true
-		for _ in 1 2 3 4 5 6 7 8 9 10; do pgrep -xq "$NAME" || break; sleep 0.5; done
-	fi
+	quit_app "$NAME"
 fi
 
 say "Installing to $DEST"
