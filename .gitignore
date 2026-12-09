@@ -1,0 +1,5 @@
+.work/
+.cache/
+dist/
+.baseline/
+node_modules/
