@@ -1,4 +1,4 @@
-// Flower Plus web patches: archive, timer alert, jump-to-flow and shell hooks.
+// VLD FLOW web patches: archive, timer alert, jump-to-flow and shell hooks.
 
 import fs from 'node:fs';
 import path from 'node:path';
@@ -7,7 +7,7 @@ import { replaceOnce } from './common.mjs';
 const SAVED_CAPTION =
 	'up to {MAX_SAVED_FLOWS} flows saved in your browser but lost when you clear cookies';
 
-export function applyPlus(src, root) {
+export function applyPro(src, root) {
 	const lib = path.join(src, 'src', 'lib');
 
 	replaceOnce(
@@ -57,7 +57,7 @@ export function applyPlus(src, root) {
 	replaceOnce(time, '	export function start() {\n', '	export function start() {\n		alerted = false;\n');
 
 	// 3. Jump to flow (Cmd+K): search flow names and every box's text.
-	fs.copyFileSync(path.join(root, 'plus', 'QuickSwitch.svelte'), path.join(lib, 'components', 'QuickSwitch.svelte'));
+	fs.copyFileSync(path.join(root, 'pro', 'QuickSwitch.svelte'), path.join(lib, 'components', 'QuickSwitch.svelte'));
 
 	// 4. Hooks the shell calls: open the jump popup, and open a flow file
 	//    (File > Open Flow, Finder, or a file dropped on the Dock icon).

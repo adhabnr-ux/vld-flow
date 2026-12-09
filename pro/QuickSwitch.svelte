@@ -1,5 +1,5 @@
 <script lang="ts">
-	// Flower Plus: jump to any flow, or to any box, by typing part of its text.
+	// VLD FLOW: jump to any flow, or to any box, by typing part of its text.
 	import { onMount, tick } from 'svelte';
 	import { nodes } from '$lib/models/store';
 	import { focusId, lastFocusIds, selectedFlowId } from '$lib/models/focus';

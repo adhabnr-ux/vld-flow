@@ -1,7 +1,7 @@
 #!/bin/bash
-# Installs Flower Plus for this user, no admin needed.
+# Installs VLD FLOW for this user, no admin needed.
 #
-#   curl -fsSL https://raw.githubusercontent.com/adhabnr-ux/flower-plus/main/install.sh | bash
+#   curl -fsSL https://raw.githubusercontent.com/adhabnr-ux/vld-flow/main/install.sh | bash
 #
 # Downloads the prebuilt app from this repo's GitHub release, checks its
 # SHA-256 against the value below, installs it to ~/Applications, signs it on
@@ -9,21 +9,21 @@
 
 set -euo pipefail
 
-REPO="adhabnr-ux/flower-plus"
+REPO="adhabnr-ux/vld-flow"
 TAG="v1.1.8"
-SHA="17deb9317e4e001fdbcee32cc4c1a4bd1a9880d5b8fea41ebe29fc836eae7c53"
+SHA="ff1f59471e57de16b3dd998afd18aa81bfeef77d91de57290c2b93000bba6fb2"
 
 say() { printf '\033[1m==>\033[0m %s\n' "$1"; }
 die() { printf '\033[31mERROR:\033[0m %s\n' "$1" >&2; exit 1; }
 
 if [ "$(uname -s)" != "Darwin" ]; then
-	die "Flower Plus is a Mac app. On Windows, Linux or a Chromebook, use Flower Desktop instead: https://github.com/adhabnr-ux/debate-flow-desktop"
+	die "VLD FLOW is a Mac app. On Windows, Linux or a Chromebook, use Flower Desktop instead: https://github.com/adhabnr-ux/debate-flow-desktop"
 fi
 major="$(sw_vers -productVersion | cut -d. -f1)"
 [ "$major" -ge 12 ] || die "macOS 12 or newer is needed (this Mac has $(sw_vers -productVersion))."
 
-NAME="Flower Plus"
-ID="io.github.adhabnr-ux.flower-plus"
+NAME="VLD FLOW"
+ID="io.github.adhabnr-ux.vld-flow"
 ZIP="${NAME// /-}-mac.zip"
 APPS="$HOME/Applications"
 DEST="$APPS/$NAME.app"
@@ -44,6 +44,37 @@ say "Checksum verified"
 /usr/bin/ditto -x -k "$TMP/$ZIP" "$TMP/unpacked"
 NEW="$TMP/unpacked/$NAME.app"
 [ -d "$NEW" ] || die "the download did not contain $NAME.app"
+
+# VLD FLOW used to be called Flower Plus. Bring its flows, archive and
+# settings across (only if VLD FLOW has none yet), then put the old app in
+# the Trash, where it can still be restored.
+OLD_NAME="Flower Plus"
+OLD_ID="io.github.adhabnr-ux.flower-plus"
+OLD_APP="$APPS/$OLD_NAME.app"
+old_id="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$OLD_APP/Contents/Info.plist" 2>/dev/null || true)"
+if [ "$old_id" = "$OLD_ID" ] || [ -d "$HOME/Library/WebKit/$OLD_ID" ]; then
+	if pgrep -xq "$OLD_NAME"; then
+		say "Closing $OLD_NAME (your flows are saved first)"
+		osascript -e "quit app \"$OLD_NAME\"" >/dev/null 2>&1 || true
+		for _ in 1 2 3 4 5 6 7 8 9 10; do pgrep -xq "$OLD_NAME" || break; sleep 0.5; done
+	fi
+	moved=0
+	if [ -d "$HOME/Library/WebKit/$OLD_ID" ] && [ ! -e "$HOME/Library/WebKit/$ID" ]; then
+		mv "$HOME/Library/WebKit/$OLD_ID" "$HOME/Library/WebKit/$ID" && moved=1
+	fi
+	OLD_SUPPORT="$HOME/Library/Application Support/$OLD_NAME"
+	NEW_SUPPORT="$HOME/Library/Application Support/$NAME"
+	if [ -d "$OLD_SUPPORT" ] && [ ! -e "$NEW_SUPPORT" ]; then
+		mv "$OLD_SUPPORT" "$NEW_SUPPORT" && moved=1
+	fi
+	if defaults read "$OLD_ID" >/dev/null 2>&1 && ! defaults read "$ID" >/dev/null 2>&1; then
+		defaults export "$OLD_ID" - | defaults import "$ID" - && moved=1
+	fi
+	[ "$moved" = 1 ] && say "Moved your $OLD_NAME flows, archive and settings to $NAME"
+	if [ "$old_id" = "$OLD_ID" ]; then
+		mv "$OLD_APP" "$HOME/.Trash/$OLD_NAME $(date "+%Y-%m-%d %H.%M.%S").app" && say "Moved the old $OLD_NAME app to the Trash"
+	fi
+fi
 
 # Never replace an app that isn't ours (including the original Flower.app).
 if [ -e "$DEST" ]; then

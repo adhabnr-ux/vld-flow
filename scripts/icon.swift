@@ -1,6 +1,6 @@
 // Renders the app icon at 1024px from Flower's favicon (black disc, white
 // flower). Usage: swift icon.swift <favicon.png> <out.png> [r g b]
-// With r g b (0-1), the black disc is recolored, which tells Flower Plus from the original Flower.
+// With r g b (0-1), the black disc is recolored, which tells VLD FLOW from the original Flower.
 import AppKit
 import CoreImage
 

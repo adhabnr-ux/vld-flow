@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Builds Flower Plus: upstream Flower (verified, pinned),
+// Builds VLD FLOW (Flower locked to varsity LD): upstream Flower (verified, pinned),
 // patched, built with Vite, wrapped in a native Swift + WebKit shell, signed
 // ad hoc, installed to ~/Applications next to (never over) Flower.app, then
 // self-tested.
@@ -14,7 +14,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { applyCommon } from './patches/common.mjs';
-import { applyPlus } from './patches/variants.mjs';
+import { applyPro } from './patches/pro.mjs';
+import { applyLD } from './patches/ld.mjs';
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 const WORK = path.join(ROOT, '.work');
@@ -23,7 +24,7 @@ const APPS = path.join(os.homedir(), 'Applications');
 const PROTECTED = new Set(['Flower.app', 'Flower Debate.app']); // the Electron build's names
 
 const VARIANTS = {
-	plus: { name: 'Flower Plus', id: 'io.github.adhabnr-ux.flower-plus', tint: [0.11, 0.42, 0.5] }
+	pro: { name: 'VLD FLOW', id: 'io.github.adhabnr-ux.vld-flow', tint: [0.12, 0.2, 0.42] }
 };
 
 const args = process.argv.slice(2);
@@ -51,7 +52,8 @@ function buildWeb(key, v) {
 
 	step(`${v.name}: applying patches`);
 	applyCommon(src, ROOT);
-	applyPlus(src, ROOT);
+	applyPro(src, ROOT);
+	applyLD(src, ROOT);
 
 	step(`${v.name}: npm ci (lockfile, no install scripts)`);
 	run('npm', ['ci', '--ignore-scripts', '--no-audit', '--no-fund', '--loglevel=error'], { cwd: src });
@@ -115,7 +117,7 @@ function plist(v, version) {
 	<key>LSApplicationCategoryType</key><string>public.app-category.education</string>
 	<key>NSHighResolutionCapable</key><true/>
 	<key>NSSupportsAutomaticGraphicsSwitching</key><true/>
-	<key>NSHumanReadableCopyright</key><string>Flower by Ashwagandhae (GPL-3.0). Native shell: flower-alt.</string>
+	<key>NSHumanReadableCopyright</key><string>VLD FLOW, built on Flower by Ashwagandhae (GPL-3.0).</string>
 ${docTypes}</dict>
 </plist>
 `;

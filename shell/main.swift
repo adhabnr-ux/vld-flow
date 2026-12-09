@@ -5,7 +5,7 @@
 // Chromium the way the Electron build does. The page gets no network access
 // (CSP plus a content blocker) except WebRTC for Flower's own sharing.
 //
-// Flower Plus adds the flow archive, Open Flow, jump-to-flow and the timer
+// VLD FLOW adds the flow archive, Open Flow, jump-to-flow and the timer
 // alert on top of upstream Flower.
 
 import Cocoa
@@ -137,6 +137,7 @@ final class Bridge: NSObject, WKScriptMessageHandler {
 	var onSmokeDownload: ((String, Data) -> Void)?
 	var onSmokeArchive: ((URL) -> Void)?
 	var timerAlerts = 0
+	var timerWarnings = 0
 	var smokeStep = "start"
 
 	func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
@@ -152,8 +153,9 @@ final class Bridge: NSObject, WKScriptMessageHandler {
 			guard let body = message.body as? [String: Any] else { return }
 			Archive.shared.store(body)
 		case "flowerTimer":
-			timerAlerts += 1
-			TimerAlert.fire()
+			let kind = message.body as? String ?? "done"
+			if kind == "done" { timerAlerts += 1 } else { timerWarnings += 1 }
+			TimerAlert.fire(kind)
 		default:
 			break
 		}
@@ -177,7 +179,7 @@ final class Bridge: NSObject, WKScriptMessageHandler {
 	}
 }
 
-// MARK: - Plus: flow archive
+// MARK: - Flow archive
 
 /// Keeps every flow as a JSON file, one per flow session, named by when it
 /// was started and what its tabs are called. Upstream Flower only keeps the
@@ -261,16 +263,25 @@ extension DateFormatter {
 	}()
 }
 
-// MARK: - Plus: timer alert
+// MARK: - Timer alert
 
 enum TimerAlert {
-	static let soundKey = "timerChime"
 	static var soundOn: Bool {
-		get { UserDefaults.standard.object(forKey: soundKey) as? Bool ?? true }
-		set { UserDefaults.standard.set(newValue, forKey: soundKey) }
+		get { UserDefaults.standard.object(forKey: "timerChime") as? Bool ?? true }
+		set { UserDefaults.standard.set(newValue, forKey: "timerChime") }
 	}
-	static func fire() {
+	static var warnOn: Bool {
+		get { UserDefaults.standard.object(forKey: "timerWarning") as? Bool ?? true }
+		set { UserDefaults.standard.set(newValue, forKey: "timerWarning") }
+	}
+	/// "warn": 30 seconds left, a soft tick. "done": time's up, a chime and a
+	/// Dock bounce if VLD FLOW is in the background.
+	static func fire(_ kind: String) {
 		if smokeTest { return }
+		if kind == "warn" {
+			if warnOn { NSSound(named: "Tink")?.play() }
+			return
+		}
 		if soundOn { NSSound(named: "Glass")?.play() }
 		if !NSApp.isActive { NSApp.requestUserAttention(.informationalRequest) }
 	}
@@ -457,6 +468,7 @@ final class FlowerWindow: NSObject, NSWindowDelegate, WKNavigationDelegate, WKUI
 		_ webView: WKWebView, runJavaScriptConfirmPanelWithMessage message: String,
 		initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping (Bool) -> Void
 	) {
+		if smokeTest { return completionHandler(true) }
 		let alert = NSAlert()
 		alert.messageText = message
 		alert.addButton(withTitle: "OK")
@@ -549,7 +561,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
 		return .terminateLater
 	}
 
-	// Files opened from Finder or dropped on the Dock icon (Plus).
+	// Files opened from Finder or dropped on the Dock icon.
 	func application(_ application: NSApplication, open urls: [URL]) {
 		pendingFiles += urls.filter { $0.isFileURL }
 		deliverPendingFiles()
@@ -635,10 +647,28 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
 	@objc func showArchive(_ sender: Any?) { Archive.shared.reveal() }
 	@objc func jumpToFlow(_ sender: Any?) { FlowerWindow.front?.run("window.__flowerQuickSwitch && window.__flowerQuickSwitch()") }
 	@objc func toggleChime(_ sender: Any?) { TimerAlert.soundOn.toggle() }
+	@objc func toggleWarning(_ sender: Any?) { TimerAlert.warnOn.toggle() }
+
+	// Varsity LD, mid-round.
+	@objc func newRound(_ sender: Any?) { (FlowerWindow.front ?? FlowerWindow.open()).run("window.__vldNewRound && window.__vldNewRound()") }
+	@objc func unanswered(_ sender: Any?) { FlowerWindow.front?.run("window.__vldUnanswered && window.__vldUnanswered()") }
+	@objc func toggleNotes(_ sender: Any?) { FlowerWindow.front?.run("window.__vldToggleNotes && window.__vldToggleNotes()") }
+	@objc func speechTimer(_ sender: Any?) { timer("speech") }
+	@objc func nextSpeech(_ sender: Any?) { timer("next") }
+	@objc func affPrep(_ sender: Any?) { timer("aff") }
+	@objc func negPrep(_ sender: Any?) { timer("neg") }
+	private func timer(_ which: String) {
+		FlowerWindow.front?.run("window.__vldTimer && window.__vldTimer('\(which)')")
+	}
 
 	func validateMenuItem(_ item: NSMenuItem) -> Bool {
 		if item.action == #selector(toggleChime(_:)) { item.state = TimerAlert.soundOn ? .on : .off }
-		if item.action == #selector(jumpToFlow(_:)) { return FlowerWindow.front != nil }
+		if item.action == #selector(toggleWarning(_:)) { item.state = TimerAlert.warnOn ? .on : .off }
+		let needsWindow: [Selector] = [
+			#selector(jumpToFlow(_:)), #selector(unanswered(_:)), #selector(toggleNotes(_:)), #selector(speechTimer(_:)),
+			#selector(nextSpeech(_:)), #selector(affPrep(_:)), #selector(negPrep(_:)),
+		]
+		if let action = item.action, needsWindow.contains(action) { return FlowerWindow.front != nil }
 		return true
 	}
 
@@ -671,7 +701,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
 			item("Quit \(appName)", #selector(NSApplication.terminate(_:)), "q", target: NSApp),
 		])
 
-		var file = [item("New Window", #selector(newWindow(_:)), "n")]
+		var file = [item("New Round", #selector(newRound(_:)), "n", [.command, .shift]), .separator()]
+		file += [item("New Window", #selector(newWindow(_:)), "n")]
 		file += [item("Open Flow…", #selector(openFlow(_:)), "o")]
 		file += [item("Open Share Link from Clipboard", #selector(openShareLink(_:)))]
 		file += [item("Show Flow Archive", #selector(showArchive(_:)))]
@@ -688,7 +719,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
 			item("Select All", #selector(NSText.selectAll(_:)), "a"),
 		])
 
-		_ = add("Go", [item("Jump to Flow…", #selector(jumpToFlow(_:)), "k")])
+		_ = add("Go", [
+			item("Jump to Flow…", #selector(jumpToFlow(_:)), "k"),
+			item("Unanswered Arguments…", #selector(unanswered(_:)), "u"),
+		])
+
+		_ = add("Timer", [
+			item("Start or Pause Speech Timer", #selector(speechTimer(_:)), "t"),
+			item("Next Speech", #selector(nextSpeech(_:)), "]"),
+			.separator(),
+			item("Start or Pause Aff Prep", #selector(affPrep(_:)), "1"),
+			item("Start or Pause Neg Prep", #selector(negPrep(_:)), "2"),
+			.separator(),
+			item("Tick at 30 Seconds Left", #selector(toggleWarning(_:))),
+			item("Chime When Time Is Up", #selector(toggleChime(_:))),
+		])
 
 		var view = [
 			item("Reload", #selector(reloadPage(_:)), "r"),
@@ -698,7 +743,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
 			item("Zoom Out", #selector(zoomOut(_:)), "-"),
 			.separator(),
 		]
-		view += [item("Chime When a Timer Ends", #selector(toggleChime(_:))), .separator()]
+		view += [item("Show or Hide Notes Panel", #selector(toggleNotes(_:)), "j"), .separator()]
 		view += [item("Enter Full Screen", #selector(NSWindow.toggleFullScreen(_:)), "f", [.command, .control])]
 		_ = add("View", view)
 
@@ -708,7 +753,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
 			.separator(),
 			item("Bring All to Front", #selector(NSApplication.arrangeInFront(_:)), target: NSApp),
 		])
-		let help = add("Help", [item("Flower on GitHub", #selector(openGitHub(_:)))])
+		let help = add("Help", [item("Flower (the app VLD FLOW is built on)", #selector(openGitHub(_:)))])
 
 		NSApp.mainMenu = main
 		NSApp.windowsMenu = windowMenu
@@ -719,7 +764,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
 // MARK: - Self-test (FLOWER_SMOKE_TEST=1)
 
 /// Loads the app hidden with throwaway storage, makes two flows with the same
-/// name, exports them to Excel through Flower's own buttons, and (Plus) checks
+/// name, exports them to Excel through Flower's own buttons, and checks
 /// the archive, jump-to-flow and file opening. Writes JSON to
 /// FLOWER_SMOKE_RESULT and exits 0 on success.
 enum SmokeTest {
@@ -754,7 +799,11 @@ enum SmokeTest {
 		w.webView.callAsyncJavaScript(body, arguments: [:], in: nil, in: .page) { r in
 			switch r {
 			case .success(let v): done(v as? [String: Any] ?? ["value": String(describing: v)])
-			case .failure(let e): fail("script error: \(e.localizedDescription)")
+			case .failure(let e):
+				let info = (e as NSError).userInfo
+				let msg = info["WKJavaScriptExceptionMessage"] ?? e.localizedDescription
+				let line = info["WKJavaScriptExceptionLineNumber"].map { " (line \($0))" } ?? ""
+				fail("script error: \(msg)\(line)")
 			}
 		}
 	}
@@ -763,6 +812,53 @@ enum SmokeTest {
 	const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 	const byText = (t) => [...document.querySelectorAll('button')].find((b) => b.innerText.trim() === t);
 	"""
+
+	/// FLOWER_SMOKE_SNAPSHOT=<dir>: after the checks, save PNGs of a sample
+	/// round (main view with timers, and the unanswered panel) in both themes.
+	static func snapshots(_ w: FlowerWindow, _ dir: String) {
+		js(w, helpers + """
+		const type = (el, text) => {
+		  el.focus();
+		  el.dispatchEvent(new InputEvent('beforeinput', { bubbles: true, inputType: 'insertText', data: text }));
+		  el.value = text;
+		  el.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText', data: text }));
+		};
+		const title = [...document.querySelectorAll('textarea[placeholder="type name here"]')].find((t) => t.offsetParent !== null);
+		type(title, 'Kant AC');
+		await sleep(200);
+		const box = [...document.querySelectorAll('textarea[placeholder="type here"]')].find((t) => t.offsetParent !== null);
+		type(box, 'Framework: categorical imperative; only universalizable maxims bind');
+		await sleep(300);
+		window.__flowerBeforeClose();
+		await window.__vldTimer('speech');
+		await sleep(400);
+		await window.__vldTimer('speech');
+		return {};
+		""") { _ in
+			let themes = ["light", "dark"]
+			func shoot(_ i: Int) {
+				guard i < themes.count * 2 else { return finish(true) }
+				let theme = themes[i / 2]
+				let popup = i % 2 == 1
+				let setup = "document.body.classList.toggle('dark', \(theme == "dark")); " +
+					(popup ? "window.__vldUnanswered();" : "window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));")
+				w.webView.evaluateJavaScript(setup) { _, _ in
+					DispatchQueue.main.asyncAfter(deadline: .now() + 0.9) {
+						w.webView.takeSnapshot(with: nil) { image, _ in
+							if let image, let tiff = image.tiffRepresentation, let rep = NSBitmapImageRep(data: tiff),
+								let png = rep.representation(using: .png, properties: [:])
+							{
+								let name = "\(theme)-\(popup ? "unanswered" : "main").png"
+								try? png.write(to: URL(fileURLWithPath: dir).appendingPathComponent(name))
+							}
+							shoot(i + 1)
+						}
+					}
+				}
+			}
+			shoot(0)
+		}
+	}
 
 	static func phase1(_ w: FlowerWindow) {
 		var download: (String, Data)?
@@ -783,9 +879,12 @@ enum SmokeTest {
 		  pc.close();
 		} catch (e) { info.webrtc = String(e); }
 		try { await fetch('https://example.com/'); info.remoteBlocked = false; } catch { info.remoteBlocked = true; }
+		info.ldSheets = ['AC', 'NC', '1AR', '2NR'].every((t) => byText(t));
+		info.otherStyles = !!(byText('aff') || byText('neg') || byText('pro') || byText('con'));
+		info.newRoundButton = !!byText('new round');
 		for (let i = 0; i < 2; i++) {
-		  const aff = byText('aff');
-		  if (!aff) return { ...info, error: 'no aff button' };
+		  const aff = byText('AC');
+		  if (!aff) return { ...info, error: 'no AC sheet button' };
 		  aff.click();
 		  await sleep(800);
 		  const title = [...document.querySelectorAll('textarea[placeholder="type name here"]')].find((t) => t.offsetParent !== null);
@@ -816,7 +915,9 @@ enum SmokeTest {
 					let base = info["secureContext"] as? Bool == true && info["randomUUID"] as? Bool == true
 						&& info["storage"] as? String == "ok" && info["broadcastChannel"] as? Bool == true
 						&& info["webrtc"] as? Bool == true && info["remoteBlocked"] as? Bool == true
-						&& (info["title"] as? String ?? "").contains("Flower")
+						&& (info["title"] as? String ?? "") == "VLD FLOW"
+						&& info["ldSheets"] as? Bool == true && info["otherStyles"] as? Bool == false
+						&& info["newRoundButton"] as? Bool == true
 					guard base else { return fail("environment check failed") }
 					phase2(w)
 				} else if waited > 15 {
@@ -871,9 +972,25 @@ enum SmokeTest {
 		input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
 		await sleep(400);
 		const closed = !document.querySelector('input[aria-label="Search flows"]');
-		return { saved, listed, filtered, boxHits, closed, openHook: typeof window.__flowerOpenJson === 'function' };
+		window.__vldUnanswered();
+		await sleep(500);
+		const unanswered = [...document.querySelectorAll('[data-answer-in]')].map((r) => r.getAttribute('data-answer-in') + ': ' + r.querySelector('.text').innerText);
+		window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+		await sleep(500);
+		await window.__vldTimer('speech');
+		await sleep(1300);
+		const timerInputs = [...document.querySelectorAll('input.minutes')];
+		const speechRunning = timerInputs.length === 3 && timerInputs[2].disabled;
+		const speeches = [...document.querySelectorAll('button.speech')].map((b) => b.innerText.trim()).join(' ');
+		await window.__vldTimer('speech');
+		await sleep(300);
+		const speechPaused = !timerInputs[2].disabled;
+		window.__vldNewRound();
+		await sleep(1200);
+		const sheets = window.__vldSheets();
+		return { unanswered, speechRunning, speechPaused, speeches, sheets, saved, listed, filtered, boxHits, closed, openHook: typeof window.__flowerOpenJson === 'function' };
 		""") { info in
-			result["plus"] = info
+			result["pro"] = info
 			if let e = info["error"] as? String { return fail(e) }
 			DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
 				guard let url = archived, let text = try? String(contentsOf: url, encoding: .utf8),
@@ -884,7 +1001,12 @@ enum SmokeTest {
 					&& (info["boxHits"] as? [String])?.contains("extinct") == true
 					&& info["closed"] as? Bool == true && info["openHook"] as? Bool == true
 					&& Bridge.shared.timerAlerts == 1
-				ok ? finish(true) : fail("plus feature check failed")
+					&& (info["unanswered"] as? [String])?.contains { $0.hasPrefix("NC: extinction") } == true
+					&& info["speechRunning"] as? Bool == true && info["speechPaused"] as? Bool == true
+					&& info["speeches"] as? String == "AC CX NC CX 1AR 2NR 2AR"
+					&& info["sheets"] as? [String] == ["AC NC 1AR 2NR 2AR", "NC 1AR 2NR 2AR"]
+				guard ok else { return fail("VLD FLOW feature check failed") }
+				if let dir = env["FLOWER_SMOKE_SNAPSHOT"] { snapshots(w, dir) } else { finish(true) }
 			}
 		}
 	}
