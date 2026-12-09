@@ -24,7 +24,7 @@ const APPS = path.join(os.homedir(), 'Applications');
 const PROTECTED = new Set(['Flower.app', 'Flower Debate.app']); // the Electron build's names
 
 const VARIANTS = {
-	pro: { name: 'VLD FLOW', id: 'io.github.adhabnr-ux.vld-flow', tint: [0.12, 0.2, 0.42] }
+	pro: { name: 'VLD FLOW', id: 'io.github.adhabnr-ux.vld-flow' }
 };
 
 const args = process.argv.slice(2);
@@ -74,7 +74,8 @@ function buildWeb(key, v) {
 function makeIcon(src, v, dest) {
 	const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'flower-icon-'));
 	const png = path.join(tmp, 'icon.png');
-	run('swift', [path.join(ROOT, 'scripts', 'icon.swift'), path.join(src, 'static', 'favicon.png'), png, ...(v.tint ?? []).map(String)], {
+	const assets = path.join(ROOT, 'assets');
+	run('swift', [path.join(ROOT, 'scripts', 'icon.swift'), path.join(assets, 'lincoln-1858.png'), path.join(assets, 'stephen-douglas.jpg'), png], {
 		stdio: 'ignore'
 	});
 	const set = path.join(tmp, 'AppIcon.iconset');

@@ -5,6 +5,7 @@ A flowing app built only for **varsity Lincoln-Douglas** on the national circuit
 - a list of every unanswered or dropped argument
 - position sheets for T, theory and Ks
 - No settings: notes always open, timer sounds always on
+- Icon: Abraham Lincoln and Stephen A. Douglas, the debaters of 1858 (public-domain photographs, credits in `assets/CREDITS.md`)
 - the timers on the keyboard
 
 A 2.8 MB native Mac app.
