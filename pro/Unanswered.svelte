@@ -4,6 +4,7 @@
 	// didn't answer it; everything else is still waiting for its answer.
 	import { onMount, tick } from 'svelte';
 	import { nodes } from '$lib/models/store';
+	import { KEYS, NEW_ROUND_PATH } from '$lib/models/web';
 	import { focusId, selectedFlowId } from '$lib/models/focus';
 	import type { Nodes } from '$lib/models/node';
 	import { collectUnanswered, type ArgItem } from '$lib/models/ld';
@@ -101,7 +102,7 @@
 		{:else}
 			<p class="empty">
 				{#if $nodes.root.children.length === 0}
-					No flows yet. Start a round with Round › New Round (⌘⇧N).
+					No flows yet. Start a round with {NEW_ROUND_PATH} ({KEYS.newRound}).
 				{:else}
 					Every argument on the flow has an answer.
 				{/if}

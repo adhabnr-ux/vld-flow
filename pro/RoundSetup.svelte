@@ -3,6 +3,7 @@
 	// checklist); the rest only labels the round in the notes and window title.
 	import { onMount } from 'svelte';
 	import { loadRound, type Side } from '$lib/models/ld';
+	import { NATIVE } from '$lib/models/web';
 
 	export let closePopup: () => void;
 
@@ -31,7 +32,7 @@
 
 <!-- svelte-ignore a11y-no-static-element-interactions -->
 <form class="top" on:submit|preventDefault={start} on:keydown={keydown}>
-	<p class="lead">Your current flows stay in Saved flows and the Flow Archive.</p>
+	<p class="lead">Your current flows stay in Saved flows{NATIVE ? ' and the Flow Archive' : ''}.</p>
 	<div class="field">
 		<span class="label" id="side-label">Your side</span>
 		<div class="sides" role="radiogroup" aria-labelledby="side-label">

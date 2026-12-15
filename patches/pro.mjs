@@ -13,7 +13,7 @@ export function applyPro(src, root) {
 	replaceOnce(
 		path.join(lib, 'components', 'SavedFlows.svelte'),
 		SAVED_CAPTION,
-		'your {MAX_SAVED_FLOWS} most recent flows; every flow is also kept in File › Show Flow Archive'
+		'your {MAX_SAVED_FLOWS} most recent flows{ARCHIVE_NOTE}'
 	);
 
 	// 1. Flow archive. Each autosave also goes to the shell, which keeps one
@@ -50,7 +50,7 @@ export function applyPro(src, root) {
 				time = 0;
 				if (!alerted) {
 					alerted = true;
-					(window as any).webkit?.messageHandlers?.flowerTimer?.postMessage('done');
+					timerAlert('done');
 				}
 			}`
 	);

@@ -85,7 +85,7 @@ export function applyLD(src, root) {
 		`\t\t\ttime = state.ogTime - (Date.now() - state.startTime);
 			if (!warned && state.ogTime > 30000 && time <= 30000 && time > 0) {
 				warned = true;
-				(window as any).webkit?.messageHandlers?.flowerTimer?.postMessage('warn');
+				timerAlert('warn');
 			}
 `
 	);
@@ -132,6 +132,7 @@ export function applyLD(src, root) {
 
 	// 6. LD model shared by the panels, and the panels themselves.
 	fs.copyFileSync(path.join(root, 'pro', 'ld.ts'), path.join(models, 'ld.ts'));
+	fs.copyFileSync(path.join(root, 'pro', 'web.ts'), path.join(models, 'web.ts'));
 	for (const c of ['Unanswered.svelte', 'RoundSetup.svelte', 'SpeechChecklist.svelte']) {
 		fs.copyFileSync(path.join(root, 'pro', c), path.join(comps, c));
 	}
@@ -141,12 +142,12 @@ export function applyLD(src, root) {
 	replaceOnce(
 		autoSave,
 		'import { resolvePendingAction } from "./nodePendingAction";',
-		'import { resolvePendingAction } from "./nodePendingAction";\nimport { isLDNodes, NOT_LD_MESSAGE } from "./ld";'
+		'import { resolvePendingAction } from "./nodePendingAction";\nimport { isLDNodes, NOT_LD_MESSAGE } from "./ld";\nimport { NATIVE } from "./web";'
 	);
 	replaceOnce(
 		autoSave,
 		'	const loaded = loadNodes(nodesObj);\n',
-		'	const loaded = loadNodes(nodesObj);\n	if (!isLDNodes(loaded.nodes)) {\n		alert(NOT_LD_MESSAGE + " Its file is in File › Show Flow Archive if you need it.");\n		return;\n	}\n'
+		'	const loaded = loadNodes(nodesObj);\n	if (!isLDNodes(loaded.nodes)) {\n		alert(NOT_LD_MESSAGE + (NATIVE ? " Its file is in File › Show Flow Archive if you need it." : ""));\n		return;\n	}\n'
 	);
 
 	// 7. New Round, Unanswered and Notes hooks for the shell's menus.
@@ -195,7 +196,7 @@ export function applyLD(src, root) {
 			const r = loadRound();
 			if (!r) {
 				openPopup(Message, 'Your prep', {
-					message: 'Pick your side when you start the round (Round › New Round), then ⌘P runs your prep.'
+					message: \`Pick your side when you start the round (\${NEW_ROUND_PATH}), then \${KEYS.prep} runs your prep.\`
 				});
 				return;
 			}
@@ -382,5 +383,82 @@ export function applyLD(src, root) {
 	}
 `,
 		''
+	);
+
+	// 13. Browser build (Windows, Chromebook). Same app; where the Mac shell's
+	//     menu bar isn't there, the File popup carries the round tools and
+	//     pro/web.ts adds keyboard shortcuts and a Web Audio timer chime.
+	replaceOnce(time, "\timport { onDestroy } from 'svelte';\n", "\timport { onDestroy } from 'svelte';\n\timport { timerAlert } from '$lib/models/web';\n");
+	replaceOnce(
+		path.join(comps, 'SavedFlows.svelte'),
+		"\timport Button from './Button.svelte';\n",
+		"\timport Button from './Button.svelte';\n\timport { ARCHIVE_NOTE } from '$lib/models/web';\n"
+	);
+	replaceOnce(
+		page,
+		"\timport RoundSetup from '$lib/components/RoundSetup.svelte';\n",
+		"\timport RoundSetup from '$lib/components/RoundSetup.svelte';\n\timport { installWebShortcuts, KEYS, NEW_ROUND_PATH } from '$lib/models/web';\n"
+	);
+	replaceOnce(page, "\t\twindow.addEventListener(\n\t\t\t'dragover',", "\t\tinstallWebShortcuts();\n\t\twindow.addEventListener(\n\t\t\t'dragover',");
+	const fileMenu = path.join(comps, 'DownloadUpload.svelte');
+	replaceOnce(
+		fileMenu,
+		"\timport { resolvePendingAction } from '$lib/models/nodePendingAction';\n",
+		`	import { resolvePendingAction } from '$lib/models/nodePendingAction';
+	import { KEYS, NATIVE } from '$lib/models/web';
+
+	// The Mac app has these in its menu bar; a browser has no menu bar.
+	const roundTools = [
+		{ icon: 'add', text: 'New round', key: KEYS.newRound, run: '__vldNewRound' },
+		{ icon: 'check', text: 'Speech checklist', key: KEYS.checklist, run: '__vldChecklist' },
+		{ icon: 'eye', text: 'Unanswered arguments', key: KEYS.unanswered, run: '__vldUnanswered' },
+		{ icon: 'arrowRight', text: 'Jump to flow', key: KEYS.jump, run: '__flowerQuickSwitch' }
+	];
+	function runTool(name: string) {
+		closePopup();
+		setTimeout(() => (window as any)[name]?.(), 0);
+	}
+`
+	);
+	replaceOnce(
+		fileMenu,
+		'\t\t<p>Or drag and drop a JSON file anywhere in this window</p>\n\t</section>\n',
+		`		<p>Or drag and drop a JSON file anywhere in this window</p>
+	</section>
+	{#if !NATIVE}
+		<section class="round">
+			{#each roundTools as tool}
+				<div class="tool">
+					<Button icon={tool.icon} text={tool.text} tooltip={tool.key} tooltipLayout="top" on:click={() => runTool(tool.run)} />
+					<span class="key">{tool.key}</span>
+				</div>
+			{/each}
+		</section>
+	{/if}
+`
+	);
+	replaceOnce(
+		fileMenu,
+		'\t.upload {\n\t\tbackground: var(--background-secondary);\n\t}\n',
+		`	.upload {
+		background: var(--background-secondary);
+	}
+	.round {
+		grid-column: 1 / -1;
+		padding-top: var(--padding-big);
+		display: grid;
+		grid-template-columns: 1fr 1fr;
+		align-items: start;
+	}
+	.tool {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		gap: calc(var(--padding) / 2);
+	}
+	.key {
+		color: var(--color-subtle);
+	}
+`
 	);
 }

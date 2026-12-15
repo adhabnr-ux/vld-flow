@@ -9,6 +9,7 @@
 //   FLOWER_SKIP_SMOKE=1       skip the self-test
 
 import { execFileSync, spawnSync } from 'node:child_process';
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -71,13 +72,17 @@ function buildWeb(key, v) {
 	return { src, web, version };
 }
 
-function makeIcon(src, v, dest) {
-	const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'flower-icon-'));
-	const png = path.join(tmp, 'icon.png');
+function renderIcon(png) {
 	const assets = path.join(ROOT, 'assets');
 	run('swift', [path.join(ROOT, 'scripts', 'icon.swift'), path.join(assets, 'lincoln-1858.png'), path.join(assets, 'stephen-douglas.jpg'), png], {
 		stdio: 'ignore'
 	});
+}
+
+function makeIcon(src, v, dest) {
+	const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'flower-icon-'));
+	const png = path.join(tmp, 'icon.png');
+	renderIcon(png);
 	const set = path.join(tmp, 'AppIcon.iconset');
 	fs.mkdirSync(set);
 	for (const size of [16, 32, 128, 256, 512]) {
@@ -194,6 +199,74 @@ function smoke(app, v) {
 	if (res.status !== 0 || result?.ok !== true) fail(`${v.name} self-test failed`);
 }
 
+// The browser version (Windows, Chromebook, any computer with Chrome or Edge):
+// the same web build, opened straight to the app, installable, and cached so it
+// keeps working with no internet once it has loaded once.
+function buildSite(v, web, version) {
+	step(`${v.name}: browser version`);
+	const site = path.join(OUT, 'web');
+	rm(site);
+	fs.cpSync(web, site, { recursive: true });
+	// The landing page is upstream Flower's ad; the site opens the app itself.
+	fs.writeFileSync(
+		path.join(site, 'index.html'),
+		`<!doctype html><meta charset="utf-8"><title>${v.name}</title><meta http-equiv="refresh" content="0; url=./app"><script>location.replace('./app' + location.hash)</script><a href="./app">Open ${v.name}</a>\n`
+	);
+	fs.writeFileSync(path.join(site, '.nojekyll'), '');
+	const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'flower-icon-'));
+	const png = path.join(tmp, 'icon.png');
+	renderIcon(png);
+	for (const px of [192, 512]) run('/usr/bin/sips', ['-z', String(px), String(px), png, '--out', path.join(site, `icon-${px}.png`)], { stdio: 'ignore' });
+	rm(tmp);
+	fs.writeFileSync(
+		path.join(site, 'manifest.webmanifest'),
+		JSON.stringify(
+			{
+				name: v.name,
+				short_name: v.name,
+				description: 'Flowing app for varsity Lincoln-Douglas debate, built on Flower.',
+				start_url: './app',
+				scope: './',
+				display: 'standalone',
+				background_color: '#0f1a38',
+				theme_color: '#0f1a38',
+				icons: [192, 512].map((px) => ({ src: `icon-${px}.png`, sizes: `${px}x${px}`, type: 'image/png' }))
+			},
+			null,
+			2
+		)
+	);
+	// Offline: precache every file, keyed by a hash of the whole build, so a
+	// new release replaces the old cache in one step.
+	const files = [];
+	(function walk(dir) {
+		for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+			const p = path.join(dir, e.name);
+			if (e.isDirectory()) walk(p);
+			else if (!e.name.startsWith('.') && e.name !== 'sw.js') files.push(path.relative(site, p).split(path.sep).join('/'));
+		}
+	})(site);
+	const hash = crypto.createHash('sha256');
+	for (const f of files.sort()) hash.update(f).update(fs.readFileSync(path.join(site, f)));
+	const urls = ['./', './app', ...files.filter((f) => !/^(index|app)\.html$/.test(f)).map((f) => './' + f)];
+	fs.writeFileSync(
+		path.join(site, 'sw.js'),
+		fs.readFileSync(path.join(ROOT, 'web', 'sw.js'), 'utf8')
+			.replace('__CACHE__', `vld-flow-${version}-${hash.digest('hex').slice(0, 12)}`)
+			.replace('__URLS__', JSON.stringify(urls))
+	);
+	const appHtml = path.join(site, 'app.html');
+	const head = `		<link rel="manifest" href="./manifest.webmanifest" />
+		<meta name="theme-color" content="#0f1a38" />
+		<link rel="apple-touch-icon" href="./icon-192.png" />
+		<script>if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(() => {}));</script>
+`;
+	const html = fs.readFileSync(appHtml, 'utf8');
+	if (!html.includes('</head>')) fail('app.html has no </head>');
+	fs.writeFileSync(appHtml, html.replace('</head>', head + '\t</head>'));
+	return site;
+}
+
 function du(p) {
 	return execFileSync('/usr/bin/du', ['-sh', p], { encoding: 'utf8' }).split('\t')[0];
 }
@@ -206,6 +279,8 @@ fs.mkdirSync(OUT, { recursive: true });
 for (const key of targets) {
 	const v = VARIANTS[key];
 	const { src, web, version } = buildWeb(key, v);
+	const site = buildSite(v, web, version);
+	console.log(`browser version: ${site} (${du(site)})`);
 	const app = buildApp(key, v, web, src, version);
 	if (process.env.FLOWER_SKIP_SMOKE !== '1') smoke(app, v);
 	// Zip for GitHub Releases (ditto keeps the bundle's signature and symlinks).

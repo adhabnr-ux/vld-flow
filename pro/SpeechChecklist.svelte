@@ -10,6 +10,7 @@
 	//   Watch    their arguments you dropped (they'll extend these)
 	import { onDestroy, onMount } from 'svelte';
 	import { nodes } from '$lib/models/store';
+	import { KEYS } from '$lib/models/web';
 	import { focusId, selectedFlowId } from '$lib/models/focus';
 	import { collectUnanswered, formatTime, LD_SPEECHES, speakerOf, type ArgItem } from '$lib/models/ld';
 
@@ -91,7 +92,7 @@
 			class:palette-accent-secondary={speakerOf(timer.name ?? '') === 'neg'}
 		>
 			<span class="time">{timer.time !== undefined ? formatTime(timer.time) : '–:––'}</span>
-			<span class="which">{timer.name ? `${timer.name} timer${timer.running ? '' : ', paused'}` : 'timer'} · ⌘T</span>
+			<span class="which">{timer.name ? `${timer.name} timer${timer.running ? '' : ', paused'}` : 'timer'} · {KEYS.timer}</span>
 		</div>
 	</div>
 	<p class="summary">
