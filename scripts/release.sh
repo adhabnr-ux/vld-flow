@@ -30,7 +30,7 @@ if git rev-parse -q --verify origin/builds >/dev/null; then
 else
 	git worktree add -q --detach "$WT"
 	git -C "$WT" checkout -q --orphan builds
-	git -C "$WT" rm -rq . >/dev/null
+	git -C "$WT" rm -rfq . >/dev/null
 	printf 'Release zips for the VLD FLOW installer (mirror for cdn.jsdelivr.net). See main.\n' >"$WT/README.md"
 fi
 cp "$ZIP" "$WT/VLD-FLOW-mac.zip"
