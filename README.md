@@ -25,6 +25,17 @@ That installs VLD FLOW to your own `~/Applications` and opens it. No admin passw
 - **Verified download:** the installer checks the app against the SHA-256 written in [`install.sh`](install.sh), then signs it on your Mac.
 - **Safe for other apps:** it never replaces an app it didn't install, including the original Flower desktop app.
 - **Coming from Flower Plus:** your flows and Flow Archive move over automatically, and the old app goes to the Trash.
+- **School networks:** if GitHub's download server is blocked, the installer fetches the same file from the cdn.jsdelivr.net mirror, and it retries with the Mac's keychain certificates when the network inspects secure traffic. If it still fails, it says which step stopped and saves `VLD FLOW install log.txt` to the Desktop.
+
+If the command itself fails before printing anything (the network blocks raw.githubusercontent.com, or shows an SSL certificate error), use one of these instead:
+
+```bash
+curl -fsSL https://cdn.jsdelivr.net/gh/adhabnr-ux/vld-flow@main/install.sh | bash
+```
+
+```bash
+CURL_SSL_BACKEND=secure-transport curl -fsSL https://raw.githubusercontent.com/adhabnr-ux/vld-flow/main/install.sh | bash
+```
 
 ## Built for LD
 
