@@ -108,6 +108,19 @@ final class BundleSchemeHandler: NSObject, WKURLSchemeHandler {
 // download UI of its own, so hand the bytes to the shell, which shows a Save
 // panel. URL.revokeObjectURL is delayed so the blob is still readable.
 let pageScript = """
+// macOS 12.0-12.2 ship a WebKit without these (added in Safari 15.4).
+(() => {
+  if (window.crypto && !crypto.randomUUID) {
+    crypto.randomUUID = () => {
+      const b = crypto.getRandomValues(new Uint8Array(16));
+      b[6] = (b[6] & 0x0f) | 0x40; b[8] = (b[8] & 0x3f) | 0x80;
+      const h = [...b].map((x) => x.toString(16).padStart(2, '0')).join('');
+      return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
+    };
+  }
+  if (!window.structuredClone) window.structuredClone = (v) => (v === undefined ? v : JSON.parse(JSON.stringify(v)));
+  if (!Object.hasOwn) Object.hasOwn = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
+})();
 (() => {
   const handler = window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.flowerDownload;
   if (!handler) return;

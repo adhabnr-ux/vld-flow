@@ -3,7 +3,8 @@
 #
 #   curl -fsSL https://raw.githubusercontent.com/adhabnr-ux/vld-flow/main/install.sh | bash
 #
-# Downloads the prebuilt app from this repo's GitHub release, checks its
+# Downloads the prebuilt app (GitHub release, or the cdn.jsdelivr.net mirror
+# when a school network blocks GitHub), checks its
 # SHA-256 against the value below, installs it to ~/Applications, signs it on
 # this Mac, and opens it. Running it again updates the app; flows are kept.
 
@@ -11,16 +12,8 @@ set -euo pipefail
 
 REPO="adhabnr-ux/vld-flow"
 TAG="v1.1.8"
+BUILD_REF="main" # commit on the builds branch holding the same zip (CDN mirror)
 SHA="cc65be61dbd51ed6ed124639e45d48176223556eb7d131a33027ffba99a0d085"
-
-say() { printf '\033[1m==>\033[0m %s\n' "$1"; }
-die() { printf '\033[31mERROR:\033[0m %s\n' "$1" >&2; exit 1; }
-
-if [ "$(uname -s)" != "Darwin" ]; then
-	die "VLD FLOW is a Mac app. On Windows, Linux or a Chromebook, use Flower Desktop instead: https://github.com/adhabnr-ux/debate-flow-desktop"
-fi
-major="$(sw_vers -productVersion | cut -d. -f1)"
-[ "$major" -ge 12 ] || die "macOS 12 or newer is needed (this Mac has $(sw_vers -productVersion))."
 
 NAME="VLD FLOW"
 ID="io.github.adhabnr-ux.vld-flow"
@@ -28,19 +21,66 @@ ZIP="${NAME// /-}-mac.zip"
 APPS="$HOME/Applications"
 DEST="$APPS/$NAME.app"
 
-TMP="$(mktemp -d)"
-trap 'rm -rf "$TMP"' EXIT
+# Everything printed is also kept in a log, copied to the Desktop if anything fails.
+LOG_DIR="$HOME/Library/Logs"
+mkdir -p "$LOG_DIR" 2>/dev/null || LOG_DIR="${TMPDIR:-/tmp}"
+LOG="$LOG_DIR/VLD FLOW install.log"
+: >"$LOG" 2>/dev/null || LOG="/dev/null"
+exec > >(tee -a "$LOG") 2>&1
+STEP="starting"
 
-say "Downloading $NAME ($TAG)"
-curl -fL --retry 3 --progress-bar -o "$TMP/$ZIP" "https://github.com/$REPO/releases/download/$TAG/$ZIP" ||
-	die "Could not download from github.com. Try another network (a phone hotspot works) just for the install."
+say() { STEP="$1"; printf '\033[1m==>\033[0m %s\n' "$1"; }
+fail_report() {
+	echo
+	printf '\033[31mVLD FLOW was not installed.\033[0m It stopped while: %s\n' "$STEP"
+	echo "macOS $(sw_vers -productVersion 2>/dev/null) on $(uname -m), user $(id -un)"
+	if [ "$LOG" != "/dev/null" ] && cp "$LOG" "$HOME/Desktop/VLD FLOW install log.txt" 2>/dev/null; then
+		echo "A copy of everything above is on your Desktop: \"VLD FLOW install log.txt\"."
+	fi
+	echo "Take a photo of this window so it can be fixed."
+}
+die() { printf '\033[31mERROR:\033[0m %s\n' "$1" >&2; exit 1; }
 
-got="$(shasum -a 256 "$TMP/$ZIP" | cut -d' ' -f1)"
-[ "$got" = "$SHA" ] || die "The download does not match its pinned checksum, so nothing was installed.
-  expected $SHA
-  got      $got"
+TMP="$(mktemp -d "${TMPDIR:-/tmp}/vldflow.XXXXXX")"
+done_ok=0
+cleanup() { rc=$?; rm -rf "$TMP"; if [ "$done_ok" != 1 ] && [ "$rc" != 0 ]; then fail_report; fi; }
+trap cleanup EXIT
+
+if [ "$(uname -s)" != "Darwin" ]; then
+	die "VLD FLOW is a Mac app. On Windows, Linux or a Chromebook, use Flower Desktop instead: https://github.com/adhabnr-ux/debate-flow-desktop"
+fi
+major="$(sw_vers -productVersion | cut -d. -f1)"
+[ "$major" -ge 12 ] || die "macOS 12 or newer is needed (this Mac has $(sw_vers -productVersion))."
+
+# School networks often block GitHub's download server, or inspect secure
+# traffic with a certificate only the Mac's keychain trusts. Try GitHub, then a
+# CDN mirror, each first with curl's default certificates and then with the
+# keychain's. The checksum below decides whether a download is accepted.
+fetch() { # url out [backend]
+	if [ -n "${3:-}" ]; then
+		CURL_SSL_BACKEND="$3" curl -fL --retry 2 --connect-timeout 15 --max-time 300 --progress-bar -o "$2" "$1"
+	else
+		curl -fL --retry 2 --connect-timeout 15 --max-time 300 --progress-bar -o "$2" "$1"
+	fi
+}
+say "Downloading $NAME"
+got=""
+for src in "https://github.com/$REPO/releases/download/$TAG/$ZIP" "https://cdn.jsdelivr.net/gh/$REPO@$BUILD_REF/$ZIP"; do
+	for backend in "" secure-transport; do
+		rm -f "$TMP/$ZIP"
+		echo "    from ${src%%/$REPO*}${backend:+ (keychain certificates)}"
+		if fetch "$src" "$TMP/$ZIP" "$backend"; then
+			got="$(shasum -a 256 "$TMP/$ZIP" | cut -d' ' -f1)"
+			[ "$got" = "$SHA" ] && break 2
+			echo "    that copy did not match the expected checksum; trying the next source"
+		fi
+	done
+done
+[ "$got" = "$SHA" ] || die "Could not download $NAME from github.com or cdn.jsdelivr.net (the school network may block both).
+  Try once on another network (a phone hotspot works); after that it runs offline."
 say "Checksum verified"
 
+say "Unpacking"
 /usr/bin/ditto -x -k "$TMP/$ZIP" "$TMP/unpacked"
 NEW="$TMP/unpacked/$NAME.app"
 [ -d "$NEW" ] || die "the download did not contain $NAME.app"
@@ -103,8 +143,13 @@ xattr -cr "$DEST" 2>/dev/null || true
 /usr/bin/codesign --verify --strict "$DEST" || die "could not sign the app on this Mac"
 /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f "$DEST" >/dev/null 2>&1 || true
 
+done_ok=1
 say "Opening $NAME"
-open "$DEST"
+if ! open "$DEST"; then
+	echo "Installed to $DEST, but this Mac would not open it. A school management"
+	echo "profile may only allow approved apps; ask IT to allow \"$NAME\"."
+	exit 1
+fi
 echo
 echo "Installed. Next time, open it from Spotlight (Cmd+Space, type \"$NAME\")."
 echo "Run the same command again to update. Your flows are kept."

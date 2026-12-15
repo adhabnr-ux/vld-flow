@@ -368,6 +368,9 @@ export function applyLD(src, root) {
 	);
 	replaceOnce(page, `'sidebar title box-control'\n`, `'sidebar title title'\n`);
 	replaceOnce(page, `'sidebar title box-control side-doc'`, `'sidebar title title side-doc'`);
+	// :has() needs Safari 15.4; the notes panel is always open whenever a flow
+	// is, so "not on the start screen" is the same test and works on macOS 12.0.
+	replaceOnce(page, '.grid:has(.side-doc) {', '.grid:not(.showPrelude) {');
 	replaceOnce(
 		page,
 		`	.box-control {
