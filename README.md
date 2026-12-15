@@ -37,6 +37,18 @@ curl -fsSL https://cdn.jsdelivr.net/gh/adhabnr-ux/vld-flow@main/install.sh | bas
 CURL_SSL_BACKEND=secure-transport curl -fsSL https://raw.githubusercontent.com/adhabnr-ux/vld-flow/main/install.sh | bash
 ```
 
+### Windows, Chromebook or any other computer
+
+Open this in Chrome or Edge:
+
+**https://adhabnr-ux.github.io/vld-flow/**
+
+It's the same app in a browser, with nothing to install and no admin rights needed. After it loads once, it keeps working with no internet. To give it its own window and icon, use the install button at the right end of the address bar (Chrome) or ⋯ › Apps › Install (Edge).
+
+- **Flows are saved in that browser**, the 20 most recent. Use File › download as JSON to keep a round or move it to another computer. The Mac app's Flow Archive isn't available here.
+- **The round tools are in the File button**: New round, Speech checklist, Unanswered arguments and Jump to flow.
+- **Keys:** browsers keep Ctrl+T, Ctrl+N and Ctrl+1/2 for their tabs, so the speech timer is Alt+T and New round is Alt+N. Ctrl+P (your prep), Ctrl+L (checklist), Ctrl+U (unanswered), Ctrl+K (jump) and Ctrl+] (next speech) match the Mac app. Click the timers in the sidebar to run either side's prep.
+
 ## Built for LD
 
 Nothing to set up and nothing to switch: there is no debate-style or substyle setting, and VLD FLOW refuses to open a flow file or saved flow from any other format.
@@ -103,6 +115,8 @@ That does five things:
 4. Self-tests it.
 5. Zips it into `dist/` and installs it to `~/Applications`.
 
+It also writes the browser version to `dist/web`. `node scripts/serve-web.mjs dist/web` serves it locally, and `scripts/publish-web.sh` publishes it to GitHub Pages.
+
 Add `--no-install` to stop after the zip. Set `FLOWER_SMOKE_SNAPSHOT=<folder>` to also save light and dark screenshots from the self-test.
 
 The self-test launches the app with throwaway storage and checks:
@@ -125,6 +139,8 @@ To publish a new version, upload the zip to a release, then update `TAG` and `SH
 | `patches/pro.mjs` | archive, timer alert, jump-to-flow and open-file hooks |
 | `patches/ld.mjs` | the LD lock, LD sheets (1AC, 1NC) and times, 30 s warning, timer keys, round setup, LD-only file guard |
 | `pro/ld.ts` | LD rules shared by the panels: what counts as LD, unanswered and dropped, speakers |
+| `pro/web.ts` | browser version: round tools in File, keyboard shortcuts, Web Audio timer chime |
+| `web/sw.js` | browser version's offline cache |
 | `pro/*.svelte` | Jump to Flow, Unanswered Arguments, Round Setup and Speech Checklist panels |
 
 ## Uninstall

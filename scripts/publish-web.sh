@@ -30,7 +30,7 @@ git worktree remove --force "$WT"
 
 # Turn Pages on the first time.
 gh api "repos/$REPO/pages" >/dev/null 2>&1 ||
-	gh api -X POST "repos/$REPO/pages" -f 'source[branch]=gh-pages' -f 'source[path]=/' >/dev/null
+	{ gh api -X POST "repos/$REPO/pages" -f "source[branch]=gh-pages" -f "source[path]=/" >/dev/null 2>&1 || gh api "repos/$REPO/pages" >/dev/null; }
 
 URL="https://adhabnr-ux.github.io/vld-flow/app"
 want=$(grep -o "vld-flow-[0-9.]*-[0-9a-f]*" "$SITE/sw.js")
