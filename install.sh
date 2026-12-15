@@ -11,9 +11,9 @@
 set -euo pipefail
 
 REPO="adhabnr-ux/vld-flow"
-TAG="v1.1.8"
-BUILD_REF="main" # commit on the builds branch holding the same zip (CDN mirror)
-SHA="cc65be61dbd51ed6ed124639e45d48176223556eb7d131a33027ffba99a0d085"
+TAG="v1.1.8-202612150104"
+BUILD_REF="7bded44ec8059c3d0a744d7e44899832f0c00805" # commit on the builds branch holding the same zip (CDN mirror)
+SHA="1035be660a034144b5564a5aaa6f0d18308fe5c21dd18e2a90da69f2f7e85bed"
 
 NAME="VLD FLOW"
 ID="io.github.adhabnr-ux.vld-flow"
